@@ -8,13 +8,11 @@ import org.schabi.newpipe.extractor.linkhandler.LinkHandler;
 import org.schabi.newpipe.extractor.stream.*;
 import java.io.IOException;
 import java.util.*;
-import java.util.regex.*;
 
 public class MoviesStreamExtractor extends StreamExtractor {
     private JsonObject data;
     private final List<String> resolvedHls = new ArrayList<>();
     private final List<VideoStream> resolvedVideos = new ArrayList<>();
-    private final List<AudioStream> resolvedAudios = new ArrayList<>();
     private final List<SubtitlesStream> resolvedSubtitles = new ArrayList<>();
 
     public MoviesStreamExtractor(StreamingService s, LinkHandler h) {
@@ -29,19 +27,24 @@ public class MoviesStreamExtractor extends StreamExtractor {
             throw new ExtractionException("Failed to fetch movie metadata", e);
         }
 
-        String tmdbId = data.getString("id", "");
-
-        // 1. استخراج روابط الفيديو بجميع الجودات المتاحة
         JsonArray s = data.getArray("streams");
         if (Objects.nonNull(s)) {
             for (int i = 0; i < s.size(); i++) {
                 JsonObject o = s.getObject(i);
                 String u = o.getString("url", "");
+                String hash = o.getString("infoHash", "");
+                int fileIdx = o.getInt("fileIdx", -1);
+                String q = o.getString("quality", "720p");
+
+                if (u.isEmpty() && !hash.isEmpty()) {
+                    String idxParam = fileIdx >= 0 ? "&index=" + (fileIdx + 1) : "";
+                    u = "http://127.0.0.1:8090/stream/movie.mp4?link=" + hash + idxParam + "&play";
+                }
                 if (u.isEmpty()) continue;
+
                 if (u.contains(".m3u8")) {
                     resolvedHls.add(u);
                 } else {
-                    String q = o.getString("quality", "720p");
                     resolvedVideos.add(new VideoStream.Builder()
                         .setId(q + "_" + i)
                         .setContent(u, true)
@@ -53,28 +56,6 @@ public class MoviesStreamExtractor extends StreamExtractor {
             }
         }
 
-        // 2. استخراج المسارات الصوتية المنفصلة (إن وجدت)
-        JsonArray audios = data.getArray("audios");
-        if (Objects.nonNull(audios)) {
-            for (int i = 0; i < audios.size(); i++) {
-                JsonObject a = audios.getObject(i);
-                String u = a.getString("url", "");
-                String lang = a.getString("lang", "en");
-                String name = a.getString("name", lang.toUpperCase(Locale.ROOT));
-                if (u.isEmpty()) continue;
-                resolvedAudios.add(new AudioStream.Builder()
-                    .setId("audio_" + lang + "_" + i)
-                    .setContent(u, true)
-                    .setMediaFormat(MediaFormat.M4A)
-                    .setAverageBitrate(128)
-                    .setAudioTrackId(lang + "_" + i)
-                    .setAudioTrackName(name)
-                    .setAudioLocale(lang)
-                    .build());
-            }
-        }
-
-        // 3. استخراج جميع ملفات الترجمة (العربية والإنجليزية وبقية اللغات)
         JsonArray subs = data.getArray("subtitles");
         if (Objects.nonNull(subs)) {
             for (int i = 0; i < subs.size(); i++) {
@@ -96,39 +77,6 @@ public class MoviesStreamExtractor extends StreamExtractor {
                 } catch (Exception ignored) {}
             }
         }
-
-        // 4. محاولة الاستخراج المباشر من الهاتف إذا لم يُرجع الـ Worker روابط بث
-        if (!tmdbId.isEmpty() && resolvedHls.isEmpty() && resolvedVideos.isEmpty()) {
-            String[] sources = new String[] {
-                "https://vidsrc.su/embed/movie/" + tmdbId,
-                "https://moviesapi.club/movie/" + tmdbId,
-                "https://player.videasy.net/movie/" + tmdbId
-            };
-            Pattern mediaPattern = Pattern.compile("(https?://[^\"'\\\\\\s]+\\.(?:m3u8|mp4)(?:\\?[^\"'\\\\\\s]*)?)");
-            for (String src : sources) {
-                try {
-                    String body = d.get(src).responseBody();
-                    Matcher m = mediaPattern.matcher(body);
-                    int idx = 0;
-                    while (m.find()) {
-                        String foundUrl = m.group(1);
-                        if (foundUrl.contains(".m3u8")) {
-                            resolvedHls.add(foundUrl);
-                            break;
-                        } else if (foundUrl.contains(".mp4")) {
-                            resolvedVideos.add(new VideoStream.Builder()
-                                .setId("direct_" + idx++)
-                                .setContent(foundUrl, true)
-                                .setIsVideoOnly(false)
-                                .setMediaFormat(MediaFormat.MPEG_4)
-                                .setResolution("720p")
-                                .build());
-                        }
-                    }
-                    if (!resolvedHls.isEmpty() || !resolvedVideos.isEmpty()) break;
-                } catch (Exception ignored) {}
-            }
-        }
     }
 
     @Override public String getName() { return data.getString("title", "Movie"); }
@@ -137,7 +85,7 @@ public class MoviesStreamExtractor extends StreamExtractor {
     @Override public String getThumbnailUrl() { return data.getString("poster", ""); }
     @Override public String getHlsUrl() { return resolvedHls.isEmpty() ? "" : resolvedHls.get(0); }
     @Override public List<VideoStream> getVideoStreams() { return resolvedVideos; }
-    @Override public List<AudioStream> getAudioStreams() { return resolvedAudios; }
+    @Override public List<AudioStream> getAudioStreams() { return Collections.emptyList(); }
     @Override public List<VideoStream> getVideoOnlyStreams() { return Collections.emptyList(); }
     @Override public List<SubtitlesStream> getSubtitlesDefault() { return resolvedSubtitles; }
     @Override public List<SubtitlesStream> getSubtitles(MediaFormat format) {
