@@ -73,7 +73,7 @@ const ISO3_TO_ISO1 = {
 };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
@@ -87,7 +87,7 @@ export default {
         return json({
           ok: true,
           service: "MoviesHub",
-          version: "1.1.1",
+          version: "1.2.0",
           jellyfinConfigured: Boolean(parseJellyfinConfig(env)),
           endpoints: ["/search?q=", "/movie/{tmdbId}", "/jellyfin/health"],
         });
@@ -96,11 +96,11 @@ export default {
         return await handleJellyfinHealth(env);
       }
       if (url.pathname === "/search") {
-        return await handleSearch(url, env);
+        return await handleSearch(url, env, ctx);
       }
       const movieMatch = url.pathname.match(/^\/movie\/(\d+)\/?$/);
       if (movieMatch) {
-        return await handleMovie(Number(movieMatch[1]), url.origin, env);
+        return await handleMovie(Number(movieMatch[1]), url.origin, env, ctx);
       }
       const hlsMatch = url.pathname.match(/^\/hls\/([A-Za-z0-9._-]+)\/(master\.m3u8|proxy)\/?$/);
       if (hlsMatch) {
@@ -119,10 +119,21 @@ export default {
 /* Endpoints                                                                  */
 /* ========================================================================== */
 
-async function handleSearch(url, env) {
+async function handleSearch(url, env, ctx) {
   const query = (url.searchParams.get("q") || "").trim();
   if (!query) {
     return json([]);
+  }
+
+  const cache = getEdgeCache();
+  const cacheKey = cache
+    ? new Request(`https://cache.movieshub.internal/search?q=${encodeURIComponent(query.toLowerCase())}&lang=${encodeURIComponent(env.TMDB_LANGUAGE || "en-US")}`)
+    : null;
+  if (cache && cacheKey) {
+    const hit = await cache.match(cacheKey);
+    if (hit && isCacheFresh(hit, 300)) {
+      return hit;
+    }
   }
 
   const data = await tmdb(env, "/search/movie", {
@@ -148,10 +159,27 @@ async function handleSearch(url, env) {
     })
     .filter(Boolean);
 
-  return json(results, 200, { "cache-control": "public, max-age=300" });
+  const response = json(results, 200, { "cache-control": "public, max-age=300" });
+  if (cache && cacheKey) {
+    storeInCache(cache, cacheKey, response, ctx);
+  }
+  return response;
 }
 
-async function handleMovie(tmdbId, origin, env) {
+async function handleMovie(tmdbId, origin, env, ctx) {
+  const cache = getEdgeCache();
+  // Jellyfin responses embed a session token, so never put them in a shared
+  // cache. Archive-only responses are stable and safe to cache for a while.
+  const cacheKey = cache && !parseJellyfinConfig(env)
+    ? new Request(`https://cache.movieshub.internal/movie/${tmdbId}?lang=${encodeURIComponent(env.TMDB_LANGUAGE || "en-US")}`)
+    : null;
+  if (cache && cacheKey) {
+    const hit = await cache.match(cacheKey);
+    if (hit && isCacheFresh(hit, 600)) {
+      return hit;
+    }
+  }
+
   const details = await tmdb(env, `/movie/${tmdbId}`, {
     append_to_response: "external_ids",
   });
@@ -191,7 +219,7 @@ async function handleMovie(tmdbId, origin, env) {
     streams.push(...archiveStreams);
   }
 
-  return json({
+  const response = json({
     id: String(tmdbId),
     tmdbId,
     imdbId,
@@ -212,6 +240,10 @@ async function handleMovie(tmdbId, origin, env) {
     // shared caches. Archive-only responses are safe to cache.
     "cache-control": jellyfinStream ? "private, max-age=60" : "public, max-age=600",
   });
+  if (cache && cacheKey && !jellyfinStream) {
+    storeInCache(cache, cacheKey, response, ctx);
+  }
+  return response;
 }
 
 /* ========================================================================== */
@@ -918,7 +950,10 @@ async function archiveSearch(query, rows) {
   try {
     const response = await fetchWithTimeout(
       `${ARCHIVE_BASE}/advancedsearch.php?${params}`,
-      { headers: { accept: "application/json" } },
+      {
+        headers: { accept: "application/json" },
+        cf: { cacheTtl: 21600, cacheEverything: true },
+      },
       12000,
     );
     if (!response.ok) {
@@ -938,7 +973,10 @@ async function archiveMetadata(identifier) {
   try {
     const response = await fetchWithTimeout(
       `${ARCHIVE_BASE}/metadata/${encodeURIComponent(identifier)}`,
-      { headers: { accept: "application/json" } },
+      {
+        headers: { accept: "application/json" },
+        cf: { cacheTtl: 21600, cacheEverything: true },
+      },
       12000,
     );
     if (!response.ok) {
@@ -1420,6 +1458,32 @@ function json(data, status, extraHeaders) {
       ...(extraHeaders || {}),
     },
   });
+}
+
+function getEdgeCache() {
+  try {
+    return typeof caches !== "undefined" && caches.default ? caches.default : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function isCacheFresh(response, maxAgeSeconds) {
+  const cachedAt = Number(response.headers.get("x-cached-at") || 0);
+  return cachedAt > 0 && (Date.now() / 1000 - cachedAt) <= maxAgeSeconds;
+}
+
+function storeInCache(cache, key, response, ctx) {
+  const headers = new Headers(response.headers);
+  headers.set("x-cached-at", String(Math.floor(Date.now() / 1000)));
+  const copy = response.clone().arrayBuffer().then((body) => new Response(body, {
+    status: response.status,
+    headers,
+  }));
+  const write = copy.then((stored) => cache.put(key, stored)).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(write);
+  }
 }
 
 class HttpError extends Error {
