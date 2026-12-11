@@ -921,16 +921,24 @@ async function searchArchive(env, movie) {
     .filter((doc) => isArchiveCandidate(doc, movie))
     .slice(0, maxItems);
 
-  const results = await Promise.allSettled(
-    candidates.map((doc) => archiveMetadata(doc.identifier)),
-  );
+  // archive.org metadata can be very slow for a few items. Fetch candidates in
+  // parallel but stop waiting after a deadline and use whatever arrived; this
+  // keeps first-open latency bounded instead of hanging on one bad item.
+  const results = new Array(candidates.length).fill(null);
+  const pending = candidates.map(async (doc, index) => {
+    results[index] = await archiveMetadata(doc.identifier);
+  });
+  await Promise.race([
+    Promise.allSettled(pending),
+    new Promise((resolve) => setTimeout(resolve, 6000)),
+  ]);
 
   const streams = [];
-  results.forEach((result, index) => {
-    if (result.status !== "fulfilled" || !result.value) {
+  results.forEach((value, index) => {
+    if (!value) {
       return;
     }
-    streams.push(...extractArchiveStreams(candidates[index], result.value, movie));
+    streams.push(...extractArchiveStreams(candidates[index], value, movie));
   });
 
   return pickBestStreams(streams, movie.runtimeSeconds);
