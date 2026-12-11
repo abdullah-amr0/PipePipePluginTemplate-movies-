@@ -262,21 +262,21 @@ function parseJellyfinConfigDetailed(env) {
   let apiKey = env.JELLYFIN_API_KEY || env.CUSTOM_ADDON_KEY || "";
   let userId = env.JELLYFIN_USER_ID || "";
 
-  const raw = (env.CUSTOM_ADDON || "").trim();
+  const raw = stripQuotes((env.CUSTOM_ADDON || "").trim());
   if (raw) {
     if (raw.startsWith("{")) {
       try {
         const parsed = JSON.parse(raw);
-        url = parsed.url || parsed.baseUrl || url;
-        apiKey = parsed.apiKey || parsed.key || parsed.token || apiKey;
-        userId = parsed.userId || userId;
+        url = stripQuotes(parsed.url || parsed.baseUrl || url);
+        apiKey = stripQuotes(parsed.apiKey || parsed.key || parsed.token || apiKey);
+        userId = stripQuotes(parsed.userId || userId);
       } catch (error) {
         console.warn("CUSTOM_ADDON is not valid JSON:", error.message);
       }
     } else if (raw.includes("|")) {
       const parts = raw.split("|");
-      url = parts[0] || url;
-      apiKey = parts[1] || apiKey;
+      url = stripQuotes(parts[0] || url);
+      apiKey = stripQuotes(parts[1] || apiKey);
     } else if (!url) {
       url = raw;
     }
@@ -285,14 +285,29 @@ function parseJellyfinConfigDetailed(env) {
   if (!url) {
     return { config: null, reason: raw ? "invalid_custom_addon" : "missing_url" };
   }
-  if (!/^https:\/\//i.test(url)) {
-    console.warn("Jellyfin URL must use https://");
+  if (/^http:\/\//i.test(url) && env.JELLYFIN_ALLOW_HTTP === "true") {
+    console.warn("Jellyfin is reached over http://; the API key is exposed on that hop");
+  } else if (!/^https:\/\//i.test(url)) {
+    console.warn("Jellyfin URL must use https:// (or set JELLYFIN_ALLOW_HTTP=true)");
     return { config: null, reason: "url_not_https" };
   }
   if (!apiKey) {
     return { config: null, reason: "missing_api_key" };
   }
   return { config: { url: url.replace(/\/+$/, ""), apiKey, userId }, reason: null };
+}
+
+function stripQuotes(value) {
+  return String(value || "").trim().replace(/^["']+|["']+$/g, "").trim();
+}
+
+function detectScheme(value) {
+  const raw = stripQuotes(value || "");
+  const match = /^([a-z][a-z0-9+.-]*):\/\//i.exec(raw);
+  if (match) {
+    return match[1].toLowerCase();
+  }
+  return raw ? "none" : null;
 }
 
 async function resolveJellyfin(env, movie, origin) {
@@ -355,6 +370,8 @@ async function handleJellyfinHealth(env) {
       ok: false,
       reason,
       hasCustomAddon: Boolean((env.CUSTOM_ADDON || "").trim()),
+      customAddonScheme: detectScheme(env.CUSTOM_ADDON),
+      allowHttp: env.JELLYFIN_ALLOW_HTTP === "true",
     });
   }
 
@@ -369,6 +386,7 @@ async function handleJellyfinHealth(env) {
       configured: true,
       ok: response.ok,
       status: response.status,
+      allowHttp: env.JELLYFIN_ALLOW_HTTP === "true",
     });
   } catch (error) {
     return json({

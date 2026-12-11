@@ -57,6 +57,7 @@
 | `JELLYFIN_URL` / `JELLYFIN_API_KEY` | لا | بديل عن `CUSTOM_ADDON` |
 | `JELLYFIN_USER_ID` | لا | معرّف مستخدم Jellyfin عند الحاجة |
 | `JELLYFIN_PROXY` | لا | `false` لإرجاع رابط Jellyfin مباشرة (يكشف المفتاح — غير مستحسن) |
+| `JELLYFIN_ALLOW_HTTP` | لا | `true` للسماح بـ Jellyfin عبر `http://`؛ العميل يبقى HTTPS لكن المفتاح يمرّ غير مشفّر بين Cloudflare وسيرفرك |
 | `HLS_SECRET` | لا | سر إضافي لتوقيع روابط HLS؛ الافتراضي مفتاح Jellyfin |
 | `ARCHIVE_ENABLED` | لا | `false` لتعطيل archive.org |
 | `ARCHIVE_ROWS` | لا | عدد نتائج البحث (افتراضي 50، أقصى 100) |
@@ -98,6 +99,7 @@ npx wrangler deploy
 
 - **archive.org**: المصدر الوحيد للأفلام الحديثة هو Jellyfin؛ archive.org مناسب للأفلام ذات الملكية العامة. يتم فلترة العنوان والسنة والمدة، ثم اختيار أفضل نسخة لكل جودة.
 - **Jellyfin**: يُعاد رابط HLS master واحد. يمرّ عبر العامل حتى لا يصل `api_key` إلى العميل. لا تضع `JELLYFIN_PROXY=false` على عامل عام. لفحص الاتصال استخدم `/jellyfin/health`.
+- **شبكة محلية**: Cloudflare لا يستطيع الوصول إلى `192.168.x.x` أو `10.x.x.x`. إن كان Jellyfin داخل شبكتك فقط فاستخدم Cloudflare Tunnel أو نطاق HTTPS عام، أو استضف الـ Worker على جهازك.
 - **الترجمات**: تأتي من OpenSubtitles v3. تُرتّب العربية أولًا، ثم الإنجليزية، ثم بقية اللغات. الصيغة `srt`.
 - **MKV/OGV/AVI**: تُستبعد من archive.org لأن ExoPlayer قد يفشل في صوتها. يُفضّل MP4/M4V/WebM.
 - **الوسيط**: كل مقطع HLS يمر عبر العامل. هذا آمن لكنه يستهلك طلبات Cloudflare؛ للاستخدام الشخصي عادةً لا مشكلة.
