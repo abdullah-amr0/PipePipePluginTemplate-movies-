@@ -1,9 +1,9 @@
 {
   "plugins":[{
     "apiVersion":"1.0",
-    "package":"myservice-3.ppp",
-    "sha256":"ebd58b5c9cdbfb96dd884e972ac54aaee46cb5844af31a911488610e9296ebb9",
-    "signature":"9jWSY9F9S7jzz5PsBxJ0wr5p7M+h1sfd8Z3tyGJFldM6H9xSZLy/ERJ4unBbJ371ssLAiTvHMOBa92vlFd0BCw==",
+    "package":"myservice-4.ppp",
+    "sha256":"dbaff1c514429af70af679b044cff8ca33c4110521b172efe7d973d15b0d243d",
+    "signature":"OHW/LhHvLF5mPxxGWrmN3XmzvtEzvfmwEBGHh1Ldzxswp29lb+m1/c1vplEZcWQBcvP3dGYXnZ8sYUBAcwWQAg==",
     "nsfw":false,
     "pluginId":"com.abdullah.movies",
     "author":"Abdullah",
@@ -11,7 +11,7 @@
     "description":"Search and stream movies via TMDB",
     "publicKey":"m6asdR5JH556hXmSjSrZGaC2JxxAbT0YI3n0MBM+jwk=",
     "versionName":"1.0.0",
-    "versionCode":3
+    "versionCode":4
   }],
   "name":"My PipePipe Plugins",
   "formatVersion":1
