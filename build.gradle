@@ -119,3 +119,4 @@ tasks.register('assembleRepo') {
     group = 'plugin'
     dependsOn 'pluginPackage'
 }
+

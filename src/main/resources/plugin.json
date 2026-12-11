@@ -1,21 +1,21 @@
 {
-  "pluginId": "com.example.myservice",
-  "name": "MyService",
+  "pluginId": "com.abdullah.movies",
+  "name": "MoviesHub",
   "versionCode": 1,
   "versionName": "1.0.0",
   "apiVersion": "1.0",
-  "author": "Your Name",
-  "entryClass": "com.example.myservice.MyServicePlugin",
-  "issueUrl": "https://github.com/you/myservice/issues",
-  "description": "Describe what this service provides.",
+  "author": "Abdullah",
+  "entryClass": "com.abdullah.movies.MoviesPlugin",
+  "issueUrl": "https://github.com/abdullah-amr0",
+  "description": "Search and stream movies via TMDB",
   "icon": "icon.png",
   "settings": [
     {
       "key": "base_url",
       "type": "string",
       "title": "Base URL",
-      "summary": "Override the site used by this service",
-      "default": "https://example.com"
+      "summary": "Override the worker URL used by this service",
+      "default": "https://movie-resolve.amr735637.workers.dev"
     }
   ]
 }
