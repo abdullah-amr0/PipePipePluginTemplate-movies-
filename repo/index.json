@@ -2,8 +2,8 @@
   "plugins":[{
     "apiVersion":"1.0",
     "package":"myservice-1.ppp",
-    "sha256":"4266bd20b1d9f92a197670a73f6bd5e2942e6fbd15931b4a8e987af5a7a61104",
-    "signature":"UYCSyzTqISBnuPv6n6IOQOnO7vbp3LV8NspL0e8kiOFvwCq/LSepTAYHdWPBoIVfbDO+KUdgWoDop29MD0g/Dg==",
+    "sha256":"0b6248364d836bab62e0691c954aa0822319e22f25c76c6c8f9659abb7fe1856",
+    "signature":"Eoi4XkFdJLtF7o5CWTyNS72p35oIXs83EsDQOY3m8HYY9ctszQKHoV6XFOwfNdyAQpt+01eA5cactHoCFOjnAA==",
     "nsfw":false,
     "pluginId":"com.abdullah.movies",
     "author":"Abdullah",
