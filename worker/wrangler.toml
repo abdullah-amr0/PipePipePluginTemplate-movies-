@@ -1,6 +1,13 @@
 name = "movie-resolve"
 main = "movies-worker.js"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-12-10"
+preview_urls = false
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
 
 # Secrets (set with `wrangler secret put ...`):
 #   TMDB_API_KEY

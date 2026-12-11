@@ -7,6 +7,7 @@
 | المسار | الوصف |
 | --- | --- |
 | `GET /` أو `/health` | فحص سريع للخدمة |
+| `GET /jellyfin/health` | هل إعداد Jellyfin صالح ومتصل؟ لا يعيد أي أسرار |
 | `GET /search?q=...` | بحث TMDB، يعيد مصفوفة JSON مباشرة |
 | `GET /movie/{tmdbId}` | تفاصيل الفيلم + `streams` + `subtitles` + `duration` |
 | `GET /hls/{token}/master.m3u8` | HLS master من Jellyfin عبر وسيط موقّع |
@@ -96,7 +97,7 @@ npx wrangler deploy
 ## ملاحظات مهمة
 
 - **archive.org**: المصدر الوحيد للأفلام الحديثة هو Jellyfin؛ archive.org مناسب للأفلام ذات الملكية العامة. يتم فلترة العنوان والسنة والمدة، ثم اختيار أفضل نسخة لكل جودة.
-- **Jellyfin**: يُعاد رابط HLS master واحد. يمرّ عبر العامل حتى لا يصل `api_key` إلى العميل. لا تضع `JELLYFIN_PROXY=false` على عامل عام.
+- **Jellyfin**: يُعاد رابط HLS master واحد. يمرّ عبر العامل حتى لا يصل `api_key` إلى العميل. لا تضع `JELLYFIN_PROXY=false` على عامل عام. لفحص الاتصال استخدم `/jellyfin/health`.
 - **الترجمات**: تأتي من OpenSubtitles v3. تُرتّب العربية أولًا، ثم الإنجليزية، ثم بقية اللغات. الصيغة `srt`.
 - **MKV/OGV/AVI**: تُستبعد من archive.org لأن ExoPlayer قد يفشل في صوتها. يُفضّل MP4/M4V/WebM.
 - **الوسيط**: كل مقطع HLS يمر عبر العامل. هذا آمن لكنه يستهلك طلبات Cloudflare؛ للاستخدام الشخصي عادةً لا مشكلة.

@@ -87,9 +87,13 @@ export default {
         return json({
           ok: true,
           service: "MoviesHub",
-          version: "1.1.0",
-          endpoints: ["/search?q=", "/movie/{tmdbId}"],
+          version: "1.1.1",
+          jellyfinConfigured: Boolean(parseJellyfinConfig(env)),
+          endpoints: ["/search?q=", "/movie/{tmdbId}", "/jellyfin/health"],
         });
+      }
+      if (url.pathname === "/jellyfin/health") {
+        return await handleJellyfinHealth(env);
       }
       if (url.pathname === "/search") {
         return await handleSearch(url, env);
@@ -336,6 +340,33 @@ async function resolveJellyfin(env, movie, origin) {
   }
 }
 
+async function handleJellyfinHealth(env) {
+  const config = parseJellyfinConfig(env);
+  if (!config) {
+    return json({ configured: false, ok: false });
+  }
+
+  try {
+    const response = await fetchWithTimeout(`${config.url}/System/Info`, {
+      headers: {
+        accept: "application/json",
+        "X-Emby-Token": config.apiKey,
+      },
+    }, 8000);
+    return json({
+      configured: true,
+      ok: response.ok,
+      status: response.status,
+    });
+  } catch (error) {
+    return json({
+      configured: true,
+      ok: false,
+      error: "unreachable",
+    });
+  }
+}
+
 async function findJellyfinItem(config, movie) {
   const terms = [movie.title];
   if (movie.originalTitle && movie.originalTitle !== movie.title) {
@@ -398,7 +429,7 @@ async function findJellyfinItemByTerm(config, movie, term) {
 
 function scoreJellyfinItem(item, movie) {
   let score = 0;
-  const names = [normalizeTitle(item.Name || "")];
+  const title = item.Name || "";
   if (movie.imdbId && item.ProviderIds && item.ProviderIds.Imdb === movie.imdbId) {
     score += 100;
   }
@@ -407,8 +438,9 @@ function scoreJellyfinItem(item, movie) {
     score += 100;
   }
 
-  const titleMatch = names.includes(normalizeTitle(movie.title))
-    || names.includes(normalizeTitle(movie.originalTitle));
+  const titleMatch = titleMatches(title, movie)
+    || (movie.originalTitle
+      && titleMatches(title, { title: movie.originalTitle }));
   if (titleMatch) {
     score += 40;
   }
