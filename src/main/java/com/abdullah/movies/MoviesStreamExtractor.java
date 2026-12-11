@@ -72,6 +72,14 @@ public class MoviesStreamExtractor extends StreamExtractor {
         }
     }
 
+    @Override
+    public String getErrorMessage() {
+        if (resolvedHls.isEmpty() && resolvedVideos.isEmpty()) {
+            return "No HTTPS stream available for this title in your configured media sources.";
+        }
+        return null;
+    }
+
     @Override public String getName() { return data.getString("title", "Movie"); }
     @Override public StreamType getStreamType() { return StreamType.VIDEO_STREAM; }
     @Override public Description getDescription() { return new Description(data.getString("description", ""), Description.PLAIN_TEXT); }
