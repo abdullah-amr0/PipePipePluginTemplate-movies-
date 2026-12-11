@@ -1,17 +1,17 @@
 {
   "plugins":[{
     "apiVersion":"1.0",
-    "package":"myservice-6.ppp",
-    "sha256":"c8168c2a797ff12135aaff9234795d0ce4b6142fe030f5b2864470cf084be74e",
-    "signature":"5vugr+GJ4FfYyGR815NZy9pGcbwDSKr8y/vt0lYZbr+zQq5Ndn4aiSTXiI2MfkYicpj+4/PuxbkAlD7nEEUQAg==",
+    "package":"myservice-7.ppp",
+    "sha256":"e6c61375761b752e8ef0b00cecdb70b0ef91a86ab6cfeeb1993e51e06165aecd",
+    "signature":"VJXSciWJAeHgTtQIhgQVbfdIW+CCDRzpbXmdnSD5SzZq0Tqn/eol3Tkf0EwxPKalahrm1AxEQ3xSipkPALDXCQ==",
     "nsfw":false,
     "pluginId":"com.abdullah.movies",
     "author":"Abdullah",
     "name":"MoviesHub",
-    "description":"Search and stream movies via TMDB",
-    "publicKey":"m6asdR5JH556hXmSjSrZGaC2JxxAbT0YI3n0MBM+jwk=",
-    "versionName":"1.0.0",
-    "versionCode":6
+    "description":"Search and stream movies via TMDB, archive.org and Jellyfin",
+    "publicKey":"vOpOtIOYyB7gItwF3UrMSTAJcT6gzdB7kh4BJEKgfJo=",
+    "versionName":"1.0.7",
+    "versionCode":7
   }],
   "name":"My PipePipe Plugins",
   "formatVersion":1

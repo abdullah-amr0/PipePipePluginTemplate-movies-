@@ -1,0 +1,17 @@
+name = "movie-resolve"
+main = "movies-worker.js"
+compatibility_date = "2026-01-01"
+
+# Secrets (set with `wrangler secret put ...`):
+#   TMDB_API_KEY
+#   CUSTOM_ADDON        (optional Jellyfin URL|key or JSON)
+#   CUSTOM_ADDON_KEY    (optional when CUSTOM_ADDON is only a URL)
+#   HLS_SECRET          (optional extra proxy-token secret)
+#
+# Public variables can also be set here, for example:
+# [vars]
+# ARCHIVE_ENABLED = "true"
+# ARCHIVE_ROWS = "50"
+# ARCHIVE_MAX_ITEMS = "12"
+# TMDB_LANGUAGE = "en-US"
+# SUBTITLE_LIMIT = "3"

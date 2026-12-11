@@ -1,3 +1,14 @@
+# MoviesHub — PipePipe plugin
+
+MoviesHub lets PipePipe search movies through TMDB and play them from
+archive.org (public-domain titles) or a Jellyfin server. The backend is the
+Cloudflare Worker in [`worker/`](worker/); it also supplies multi-language
+subtitles from OpenSubtitles v3.
+
+Add this repository's `repo/index.json` as a plugin repository in PipePipe.
+
+---
+
 # PipePipe Plugin Template
 
 Starting point for a third-party [PipePipe](https://github.com/InfinityLoop1308/PipePipe) service plugin. A plugin adds one `StreamingService` to the app. Plugins run inside PipePipe with the app's permissions, so users should only install code they trust.
