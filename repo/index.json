@@ -1,0 +1,18 @@
+{
+  "plugins":[{
+    "apiVersion":"1.0",
+    "package":"myservice-1.ppp",
+    "sha256":"4266bd20b1d9f92a197670a73f6bd5e2942e6fbd15931b4a8e987af5a7a61104",
+    "signature":"UYCSyzTqISBnuPv6n6IOQOnO7vbp3LV8NspL0e8kiOFvwCq/LSepTAYHdWPBoIVfbDO+KUdgWoDop29MD0g/Dg==",
+    "nsfw":false,
+    "pluginId":"com.abdullah.movies",
+    "author":"Abdullah",
+    "name":"MoviesHub",
+    "description":"Search and stream movies via TMDB",
+    "publicKey":"m6asdR5JH556hXmSjSrZGaC2JxxAbT0YI3n0MBM+jwk=",
+    "versionName":"1.0.0",
+    "versionCode":1
+  }],
+  "name":"My PipePipe Plugins",
+  "formatVersion":1
+}
