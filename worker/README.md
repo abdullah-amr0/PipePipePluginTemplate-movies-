@@ -7,7 +7,7 @@
 | المسار | الوصف |
 | --- | --- |
 | `GET /` أو `/health` | فحص سريع للخدمة |
-| `GET /jellyfin/health` | هل إعداد Jellyfin صالح ومتصل؟ لا يعيد أي أسرار |
+| `GET /jellyfin/health` | هل إعداد Jellyfin صالح ومتصل؟ يعيد `reason` عند الفشل (`missing_url`, `missing_api_key`, `url_not_https`, `invalid_custom_addon`) دون كشف أي سر |
 | `GET /search?q=...` | بحث TMDB، يعيد مصفوفة JSON مباشرة |
 | `GET /movie/{tmdbId}` | تفاصيل الفيلم + `streams` + `subtitles` + `duration` |
 | `GET /hls/{token}/master.m3u8` | HLS master من Jellyfin عبر وسيط موقّع |

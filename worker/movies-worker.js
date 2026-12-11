@@ -254,6 +254,10 @@ async function tmdb(env, path, params) {
 /* ========================================================================== */
 
 function parseJellyfinConfig(env) {
+  return parseJellyfinConfigDetailed(env).config;
+}
+
+function parseJellyfinConfigDetailed(env) {
   let url = env.JELLYFIN_URL || "";
   let apiKey = env.JELLYFIN_API_KEY || env.CUSTOM_ADDON_KEY || "";
   let userId = env.JELLYFIN_USER_ID || "";
@@ -278,14 +282,17 @@ function parseJellyfinConfig(env) {
     }
   }
 
-  if (!url || !apiKey) {
-    return null;
+  if (!url) {
+    return { config: null, reason: raw ? "invalid_custom_addon" : "missing_url" };
   }
   if (!/^https:\/\//i.test(url)) {
     console.warn("Jellyfin URL must use https://");
-    return null;
+    return { config: null, reason: "url_not_https" };
   }
-  return { url: url.replace(/\/+$/, ""), apiKey, userId };
+  if (!apiKey) {
+    return { config: null, reason: "missing_api_key" };
+  }
+  return { config: { url: url.replace(/\/+$/, ""), apiKey, userId }, reason: null };
 }
 
 async function resolveJellyfin(env, movie, origin) {
@@ -341,9 +348,14 @@ async function resolveJellyfin(env, movie, origin) {
 }
 
 async function handleJellyfinHealth(env) {
-  const config = parseJellyfinConfig(env);
+  const { config, reason } = parseJellyfinConfigDetailed(env);
   if (!config) {
-    return json({ configured: false, ok: false });
+    return json({
+      configured: false,
+      ok: false,
+      reason,
+      hasCustomAddon: Boolean((env.CUSTOM_ADDON || "").trim()),
+    });
   }
 
   try {
