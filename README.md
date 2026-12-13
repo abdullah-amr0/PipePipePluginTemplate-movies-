@@ -16,8 +16,21 @@ the episodes of every season. Each result is labelled with its source, so the
 same title found on several sources shows up once per source.
 
 The `sources` setting chooses which sources take part in a search; the base
-URLs of the Worker and CimaClub can also be changed there. Add this
-repository's `repo/index.json` as a plugin repository in PipePipe.
+URLs of the Worker and CimaClub can also be changed there.
+
+## Installing
+
+Add this index URL as a plugin repository in PipePipe:
+
+```
+https://raw.githubusercontent.com/abdullah-amr0/PipePipePluginTemplate-movies-/main/repo/index.json
+```
+
+The plugin needs a PipePipe build with plugin API 1.2 (multiselect settings).
+
+> **Upgrading from 1.0.x:** the original signing key was lost and a new one was
+> generated, so the host refuses to upgrade across the key change. Uninstall
+> the old MoviesHub plugin first, then install 1.1.0.
 
 ## How it is put together
 
