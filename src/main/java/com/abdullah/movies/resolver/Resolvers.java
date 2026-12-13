@@ -1,0 +1,219 @@
+package com.abdullah.movies.resolver;
+
+import com.abdullah.movies.util.Http;
+import com.abdullah.movies.util.JsUnpacker;
+import com.abdullah.movies.util.Text;
+import com.abdullah.movies.util.Urls;
+
+import org.schabi.newpipe.extractor.downloader.Downloader;
+import org.schabi.newpipe.extractor.downloader.Response;
+
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Resolves the file hosts used by the Arabic providers. */
+public final class Resolvers {
+
+    private static final Pattern PASS_PATH =
+            Pattern.compile("/pass_md5/[A-Za-z0-9._~/%+-]+");
+    private static final Pattern TITLE = Pattern.compile(
+            "<title[^>]*>(.*?)</title>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+    private static final String ALPHABET =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private Resolvers() {
+    }
+
+    public static boolean supported(final String embedUrl) {
+        final String host = Urls.hostOf(embedUrl);
+        return host != null && (host.contains("dood")
+                || host.contains("my3cloud")
+                || host.contains("mixdrop")
+                || host.contains("mxdrop"));
+    }
+
+    /**
+     * Resolves several embeds in parallel.
+     *
+     * @param max maximum number of playable streams returned
+     */
+    public static List<ResolvedStream> resolve(final Downloader downloader,
+                                               final List<String> embedUrls,
+                                               final int max) {
+        final List<String> unique = new ArrayList<>(new LinkedHashSet<>(embedUrls));
+        final int count = Math.min(unique.size(), Math.max(1, max));
+        final List<Callable<ResolvedStream>> tasks = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            final String embed = unique.get(i);
+            tasks.add(() -> resolveOne(downloader, embed));
+        }
+
+        final List<ResolvedStream> streams = new ArrayList<>();
+        final ExecutorService pool = Executors.newFixedThreadPool(
+                Math.min(4, Math.max(1, tasks.size())), runnable -> {
+                    final Thread thread = new Thread(runnable, "movieshub-resolver");
+                    thread.setDaemon(true);
+                    return thread;
+                });
+        try {
+            final List<Future<ResolvedStream>> futures = pool.invokeAll(tasks, 25, TimeUnit.SECONDS);
+            for (final Future<ResolvedStream> future : futures) {
+                try {
+                    if (!future.isCancelled()) {
+                        final ResolvedStream stream = future.get();
+                        if (stream != null) {
+                            streams.add(stream);
+                        }
+                    }
+                } catch (final Exception ignored) {
+                    // a dead host must not hide the other servers
+                }
+            }
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            pool.shutdownNow();
+        }
+        return streams;
+    }
+
+    private static ResolvedStream resolveOne(final Downloader downloader, final String embed)
+            throws Exception {
+        final String host = Urls.hostOf(embed);
+        if (host == null) {
+            return null;
+        }
+        if (host.contains("mixdrop") || host.contains("mxdrop")) {
+            return mixdrop(downloader, embed);
+        }
+        if (host.contains("dood") || host.contains("my3cloud")) {
+            return doodstream(downloader, embed);
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------
+    // Doodstream
+    // ------------------------------------------------------------------
+
+    private static ResolvedStream doodstream(final Downloader downloader, final String embedUrl)
+            throws Exception {
+        final Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Referer", "https://" + Urls.hostOf(embedUrl) + "/");
+        final Response page = Http.get(downloader, embedUrl, headers);
+        final String html = page.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("Doodstream is blocked");
+        }
+        final String embedFinal = Http.finalUrl(page, embedUrl);
+        final Matcher matcher = PASS_PATH.matcher(html);
+        if (!matcher.find()) {
+            throw new IllegalStateException("Doodstream pass token not found");
+        }
+        final String passPath = matcher.group();
+        final String token = passPath.substring(passPath.lastIndexOf('/') + 1);
+        final String origin = Http.origin(embedFinal);
+        if (origin.isEmpty()) {
+            throw new IllegalStateException("Doodstream origin not found");
+        }
+
+        final Map<String, String> passHeaders = new LinkedHashMap<>();
+        passHeaders.put("Referer", embedFinal);
+        final String base = Http.body(downloader, origin + passPath, passHeaders).trim();
+        if (base.isEmpty() || base.contains("<") || Urls.https(base) == null) {
+            throw new IllegalStateException("Doodstream did not return a base URL");
+        }
+
+        final StringBuilder suffix = new StringBuilder(10);
+        for (int i = 0; i < 10; i++) {
+            suffix.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
+        }
+        final String url = base + suffix + "?token=" + token
+                + "&expiry=" + System.currentTimeMillis();
+
+        final Map<String, String> streamHeaders = new LinkedHashMap<>();
+        streamHeaders.put("Referer", Http.origin(embedFinal) + "/");
+        streamHeaders.put("User-Agent", Http.CHROME_UA);
+        return new ResolvedStream(Urls.https(url), qualityOf(html), "Doodstream",
+                streamHeaders);
+    }
+
+    // ------------------------------------------------------------------
+    // Mixdrop
+    // ------------------------------------------------------------------
+
+    private static ResolvedStream mixdrop(final Downloader downloader, final String embedUrl)
+            throws Exception {
+        final Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Referer", "https://" + Urls.hostOf(embedUrl) + "/");
+        final Response response = Http.get(downloader, embedUrl, headers);
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("Mixdrop is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, embedUrl);
+
+        String decoded = JsUnpacker.unpack(html);
+        if (decoded == null) {
+            decoded = html;
+        }
+        String url = JsUnpacker.find(decoded, "wurl\\s*=\\s*\"([^\"]+)\"");
+        if (url == null) {
+            url = JsUnpacker.find(decoded, "wurl\\s*=\\s*'([^']+)'");
+        }
+        if (url == null) {
+            url = JsUnpacker.find(html, "wurl\\s*=\\s*\"([^\"]+)\"");
+        }
+        if (url == null) {
+            throw new IllegalStateException("Mixdrop file URL not found");
+        }
+        if (url.startsWith("//")) {
+            url = "https:" + url;
+        }
+
+        final Map<String, String> streamHeaders = new LinkedHashMap<>();
+        streamHeaders.put("Referer", Http.origin(embedFinal) + "/");
+        streamHeaders.put("User-Agent", Http.CHROME_UA);
+        return new ResolvedStream(Urls.https(url), qualityOf(html), "Mixdrop",
+                streamHeaders);
+    }
+
+    // ------------------------------------------------------------------
+
+    private static boolean looksBlocked(final String html) {
+        if (html == null) {
+            return false;
+        }
+        final String lower = html.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("just a moment") || lower.contains("cf-challenge")
+                || (lower.contains("challenge-platform") && lower.length() < 20000);
+    }
+
+    private static String qualityOf(final String html) {
+        final Matcher matcher = TITLE.matcher(html);
+        final String title = matcher.find() ? Text.clean(matcher.group(1)) : "";
+        final String quality = Text.quality(title);
+        return quality.isEmpty() ? "Auto" : quality;
+    }
+
+    /** Exposed for diagnostics: the hosts a provider knows how to resolve. */
+    public static Set<String> hosts() {
+        return Collections.unmodifiableSet(new LinkedHashSet<>(java.util.Arrays.asList(
+                "doodstream", "my3cloud", "mixdrop", "mxdrop")));
+    }
+}

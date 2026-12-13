@@ -1,17 +1,17 @@
 {
   "plugins":[{
-    "apiVersion":"1.0",
-    "package":"myservice-7.ppp",
-    "sha256":"e6c61375761b752e8ef0b00cecdb70b0ef91a86ab6cfeeb1993e51e06165aecd",
-    "signature":"VJXSciWJAeHgTtQIhgQVbfdIW+CCDRzpbXmdnSD5SzZq0Tqn/eol3Tkf0EwxPKalahrm1AxEQ3xSipkPALDXCQ==",
+    "apiVersion":"1.2",
+    "package":"myservice-8.ppp",
+    "sha256":"190103937377912001dd9d7cf49827db4903de6e9cd72cfa9a051b6fba2f80d9",
+    "signature":"i2xmG1i/+Ek45SJpjpGGY6P7Nc/HKFFnxaRD8x7En+5xWOdgRgLfYDFxYYJiFxL7uZYFTMIuE+RI5CivIrGoAg==",
     "nsfw":false,
     "pluginId":"com.abdullah.movies",
     "author":"Abdullah",
     "name":"MoviesHub",
-    "description":"Search and stream movies via TMDB, archive.org and Jellyfin",
-    "publicKey":"vOpOtIOYyB7gItwF3UrMSTAJcT6gzdB7kh4BJEKgfJo=",
-    "versionName":"1.0.7",
-    "versionCode":7
+    "description":"بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub بالإضافة إلى MoviesHub",
+    "publicKey":"snIG1ST1kXz6p2Udz9owzRRYi8ChbJeeLRctarMWu2Y=",
+    "versionName":"1.1.0",
+    "versionCode":8
   }],
   "name":"My PipePipe Plugins",
   "formatVersion":1

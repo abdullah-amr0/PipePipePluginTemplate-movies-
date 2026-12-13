@@ -1,11 +1,80 @@
 # MoviesHub — PipePipe plugin
 
-MoviesHub lets PipePipe search movies through TMDB and play them from
-archive.org (public-domain titles) or a Jellyfin server. The backend is the
-Cloudflare Worker in [`worker/`](worker/); it also supplies multi-language
-subtitles from OpenSubtitles v3.
+MoviesHub is one PipePipe service that aggregates several movie and series
+sources behind a single search screen:
 
-Add this repository's `repo/index.json` as a plugin repository in PipePipe.
+| Source id | Content | Backend |
+| --------- | ------- | ------- |
+| `movieshub` | Movies (TMDB + archive.org / Jellyfin) | Cloudflare Worker in [`worker/`](worker/) |
+| `netflix` | Netflix catalogue | NetMirror |
+| `primevideo` | Prime Video catalogue | NetMirror |
+| `hotstar` | Hotstar / Disney+ catalogue | NetMirror |
+| `cimaclub` | Arabic movies and series | CimaClub |
+
+Movies open as normal videos. Series are exposed as playlists whose items are
+the episodes of every season. Each result is labelled with its source, so the
+same title found on several sources shows up once per source.
+
+The `sources` setting chooses which sources take part in a search; the base
+URLs of the Worker and CimaClub can also be changed there. Add this
+repository's `repo/index.json` as a plugin repository in PipePipe.
+
+## How it is put together
+
+PipePipe allows one `StreamingService` per plugin, so the sources are internal
+providers behind [`MoviesService`](src/main/java/com/abdullah/movies/MoviesService.java):
+
+- [`provider/`](src/main/java/com/abdullah/movies/provider/) contains one
+  `Provider` per source (search, details, series episodes). Providers return
+  small `MediaItem` / `MediaDetails` models; they never know about PipePipe.
+- [`MoviesSearchExtractor`](src/main/java/com/abdullah/movies/MoviesSearchExtractor.java)
+  runs all enabled providers in parallel and merges their results.
+- Search results carry synthetic `https://movieshub.local/...` identities
+  (see [`SourceUrls`](src/main/java/com/abdullah/movies/SourceUrls.java)); the
+  stream and playlist extractors decode them and call the right provider.
+- [`resolver/`](src/main/java/com/abdullah/movies/resolver/) turns Doodstream
+  (including `my3cloud.com`) and Mixdrop (including `mxdrop.click`) embeds into
+  direct MP4 links with the headers each host requires.
+
+Streaming never goes through the Worker except for the original MoviesHub
+source. NetMirror and CimaClub requests come from the device, so the player's
+IP and per-stream headers are preserved.
+
+## Adding another source
+
+1. Implement `Provider` and return provider-neutral models.
+2. Register it in `Providers.create()` and add its id to the `sources`
+   setting in `plugin.json`.
+3. If it uses an embed host that is not Doodstream/Mixdrop, teach
+   `Resolvers` about it and add the host to `Resolvers.supported()`.
+
+Providers that keep a real, fetchable URL (like the legacy Worker) can set
+`MediaItem.directUrl`; the extractor will then use its old path.
+
+## Known limitations
+
+- **Faselhd** and other Cloudflare-protected sites answer `403 Just a
+  moment...` to plain HTTP requests. A native plugin cannot solve the
+  JavaScript challenge. Supporting them needs a `cf_clearance` cookie plus a
+  matching user agent from a real browser session; until such a cookie
+  setting exists these sites are not enabled.
+- `phisher98/cloudstream-extensions-phisher` only publishes compiled `.cs3`
+  files (sources on `master`, binaries on `builds`), so a native port needs a
+  decompiler. The other repos in the original request (CSX, Karma, 3arabi)
+  can be added with the same `Provider` pattern.
+- Extractor sites change often. Provider failures are reported as friendly
+  Arabic messages and never hide results from the other sources.
+
+## Development
+
+JDK 25 and the Android SDK (`build-tools;37.0.0`, `platforms;android-36`) are
+required. `local.properties` must contain `sdk.dir` or `ANDROID_HOME` must be
+set.
+
+```
+./gradlew assembleRepo     # build build/repo/myservice-<versionCode>.ppp
+./gradlew :tools:index     # sign it and write build/repo/index.json
+```
 
 ---
 
@@ -38,13 +107,13 @@ The plugin package contains only your own code. These libraries are `compileOnly
 | `name` | Must equal the `StreamingService` name. |
 | `versionCode` | Integer, increase with every release. |
 | `versionName` | Shown to users. |
-| `apiVersion` | `major.minor` of the plugin API you build against. Currently `1.0`. A host loads plugins with the same major and a minor not above its own. |
+| `apiVersion` | `major.minor` of the plugin API you build against. This plugin needs `1.2` (`multiselect` settings); a host loads plugins with the same major and a minor not above its own. |
 | `author` | Required. Shown in the plugin list. |
 | `entryClass` | Class implementing `PipePipePlugin`. |
 | `issueUrl` | Optional, https. Where users report bugs of your plugin. When a failure comes from your code, PipePipe sends the user here instead of its own tracker; without it they are told to reach you by the author name. |
 | `description` | Optional. |
 | `icon` | Optional, path of a PNG/WebP in the package. Square, single color, transparent background, at most 512 px. The app tints it. |
-| `settings` | Optional list of `string` or `boolean` settings. The app renders them; read the values with `context.getPreferences()` (see `MyService.getBaseUrl()`). |
+| `settings` | Optional list of `string`, `boolean`, `select` or `multiselect` settings. The app renders them; read the values with `context.getPreferences()` (`getString`, `getBoolean`, `getStringSet`). A multiselect is `{"type": "multiselect", "values": [...], "default": [...]}` and needs apiVersion `1.2`. |
 | `login` | Optional cookie login: `{"url": "https://...", "cookie": "<cookie name>", "key": "<preference key>"}`. The settings page gets Login and Log out buttons. Login opens `url` in a web view and, once the cookie is set, stores the cookie header under `key` (default `login_cookies`); log out stores an empty string. Read it with `context.getPreferences()`, `addChangeListener` reports changes. `url` must be https. |
 | `theme` | Optional primary colors, applied by the app as an overlay on its light, dark and black themes while your service is selected: `{"light": "#F57C00", "dark": "#A35300"}`. Colors are `#RRGGBB`. At least one of `light` and `dark` is needed, a missing one is taken from the other; the black theme uses `dark`. The status bar uses the primary color; the accent color is black in the light theme and white in the dark theme, and cannot be configured. |
 

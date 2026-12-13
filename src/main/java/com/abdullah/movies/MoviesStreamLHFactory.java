@@ -19,6 +19,15 @@ public class MoviesStreamLHFactory extends LinkHandlerFactory {
 
     @Override
     public String getId(final String url) throws ParsingException {
+        if (SourceUrls.isSourceUrl(url)) {
+            try {
+                SourceUrls.parseStream(url);
+            } catch (final Exception e) {
+                throw new ParsingException("Not a MoviesHub item URL: " + url, e);
+            }
+            // Synthetic source URLs are their own stable ids.
+            return url;
+        }
         final String path = pathOf(url);
         final Matcher matcher = MOVIE_PATH.matcher(path);
         if (!matcher.matches()) {
@@ -29,6 +38,14 @@ public class MoviesStreamLHFactory extends LinkHandlerFactory {
 
     @Override
     public String getUrl(final String id) throws ParsingException {
+        if (SourceUrls.isSourceUrl(id)) {
+            try {
+                SourceUrls.parseStream(id);
+            } catch (final Exception e) {
+                throw new ParsingException("Invalid MoviesHub item id: " + id, e);
+            }
+            return id;
+        }
         if (id == null || !id.matches("\\d+")) {
             throw new ParsingException("Invalid MoviesHub movie id: " + id);
         }
@@ -39,6 +56,14 @@ public class MoviesStreamLHFactory extends LinkHandlerFactory {
     public boolean onAcceptUrl(final String url) {
         if (url == null) {
             return false;
+        }
+        if (SourceUrls.isSourceUrl(url)) {
+            try {
+                final String path = new URI(url).getPath();
+                return path != null && path.startsWith("/v/");
+            } catch (final Exception e) {
+                return false;
+            }
         }
         try {
             final URI uri = new URI(url);

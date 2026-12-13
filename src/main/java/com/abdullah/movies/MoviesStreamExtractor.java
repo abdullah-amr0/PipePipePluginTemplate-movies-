@@ -1,5 +1,8 @@
 package com.abdullah.movies;
 
+import com.abdullah.movies.model.MediaDetails;
+import com.abdullah.movies.provider.Provider;
+import com.abdullah.movies.util.Http;
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
@@ -7,8 +10,10 @@ import org.schabi.newpipe.extractor.MediaFormat;
 import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Response;
+import org.schabi.newpipe.extractor.exceptions.ParsingException;
 import org.schabi.newpipe.extractor.linkhandler.LinkHandler;
 import org.schabi.newpipe.extractor.stream.AudioStream;
+import org.schabi.newpipe.extractor.stream.DeliveryMethod;
 import org.schabi.newpipe.extractor.stream.Description;
 import org.schabi.newpipe.extractor.stream.StreamExtractor;
 import org.schabi.newpipe.extractor.stream.StreamType;
@@ -63,6 +68,14 @@ public class MoviesStreamExtractor extends StreamExtractor {
     private String hlsUrl = "";
     private boolean hlsMasterSelected;
 
+    private String titleOverride;
+    private String descriptionOverride;
+    private String posterOverride;
+    private String uploaderOverride;
+    private long lengthOverride;
+    private Map<String, String> manifestHeaders;
+    private String providerError;
+
     private final List<VideoStream> videoStreams = new ArrayList<>();
     private final List<SubtitlesStream> subtitles = new ArrayList<>();
 
@@ -71,27 +84,65 @@ public class MoviesStreamExtractor extends StreamExtractor {
     }
 
     @Override
-    public void onFetchPage(final Downloader downloader) {
+    public void onFetchPage(final Downloader downloader) throws ParsingException {
         resetState();
+        if (SourceUrls.isSourceUrl(getUrl())) {
+            loadSource(downloader);
+        } else {
+            loadLegacy(downloader);
+        }
+        exposeHlsStream();
+        Collections.sort(videoStreams, (a, b) -> Integer.compare(heightOf(b), heightOf(a)));
+    }
 
+    /**
+     * PipePipe only reads {@code getHlsUrl()} for live streams. For VOD the master playlist
+     * must also be offered as an HLS {@link VideoStream}, otherwise the player has no source.
+     */
+    private void exposeHlsStream() {
+        if (hlsUrl.isEmpty()) {
+            return;
+        }
+        for (final VideoStream stream : videoStreams) {
+            if (hlsUrl.equals(stream.getContent())) {
+                return;
+            }
+        }
+        try {
+            final VideoStream.Builder builder = new VideoStream.Builder()
+                    .setId("hls")
+                    .setContent(hlsUrl, true)
+                    .setIsVideoOnly(false)
+                    .setResolution("Auto")
+                    .setDeliveryMethod(DeliveryMethod.HLS);
+            if (manifestHeaders != null && !manifestHeaders.isEmpty()) {
+                builder.setRequestHeaders(manifestHeaders);
+            }
+            videoStreams.add(builder.build());
+        } catch (final Exception ignored) {
+            // Keep the manifest URL: live playback and downloads still use it.
+        }
+    }
+
+    private void loadLegacy(final Downloader downloader) {
         final Response response;
         try {
             response = downloader.get(getUrl());
         } catch (final Exception e) {
-            errorMessage = "MoviesHub backend is unreachable. Check your connection and try again.";
+            errorMessage = "تعذّر الوصول إلى خادم MoviesHub. تحقق من اتصالك ثم حاول مجددًا.";
             return;
         }
 
         final int statusCode = response.responseCode();
         if (statusCode < 200 || statusCode >= 300) {
-            errorMessage = "MoviesHub backend returned HTTP " + statusCode + ".";
+            errorMessage = "أعاد خادم MoviesHub خطأ HTTP " + statusCode + ".";
             return;
         }
 
         try {
             data = JsonParser.object().from(response.responseBody());
         } catch (final Exception e) {
-            errorMessage = "MoviesHub backend returned an invalid response.";
+            errorMessage = "أعاد خادم MoviesHub استجابة غير صالحة.";
             return;
         }
 
@@ -103,6 +154,50 @@ public class MoviesStreamExtractor extends StreamExtractor {
 
         parseStreams(data.getArray("streams"));
         parseSubtitles(data.getArray("subtitles"));
+    }
+
+    private void loadSource(final Downloader downloader) {
+        final SourceUrls.Ref ref;
+        try {
+            ref = SourceUrls.parseStream(getUrl());
+        } catch (final Exception e) {
+            providerError = "رابط هذا العنصر غير صالح. ابحث عنه من جديد.";
+            return;
+        }
+
+        final MoviesService service = getService() instanceof MoviesService
+                ? (MoviesService) getService() : null;
+        final Provider provider = service == null ? null : service.getProvider(ref.providerId);
+        if (provider == null) {
+            providerError = "هذا المصدر غير مفعّل. فعّله من إعدادات إضافة MoviesHub.";
+            return;
+        }
+
+        final MediaDetails details;
+        try {
+            details = provider.load(downloader, ref.id, ref.seriesId, ref.title);
+        } catch (final Exception e) {
+            providerError = messageOf(e);
+            return;
+        }
+
+        titleOverride = details.title;
+        descriptionOverride = details.description;
+        posterOverride = details.poster;
+        uploaderOverride = details.uploader;
+        lengthOverride = details.durationSeconds;
+        hlsUrl = details.hlsUrl == null ? "" : details.hlsUrl;
+        manifestHeaders = details.manifestHeaders;
+        for (final VideoStream stream : details.videoStreams) {
+            if (stream != null) {
+                videoStreams.add(stream);
+            }
+        }
+        subtitles.addAll(details.subtitles);
+
+        if (videoStreams.isEmpty() && hlsUrl.isEmpty()) {
+            providerError = "لم يُرجع أي سيرفر مدعوم ملفًا قابلًا للتشغيل لهذا العنصر.";
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -203,12 +298,18 @@ public class MoviesStreamExtractor extends StreamExtractor {
 
     @Override
     public String getName() {
+        if (titleOverride != null && !titleOverride.trim().isEmpty()) {
+            return titleOverride.trim();
+        }
         final String title = string(data, "title");
         return title == null || title.trim().isEmpty() ? "Movie" : title.trim();
     }
 
     @Override
     public Description getDescription() {
+        if (descriptionOverride != null && !descriptionOverride.trim().isEmpty()) {
+            return new Description(descriptionOverride.trim(), Description.PLAIN_TEXT);
+        }
         final String description = string(data, "description");
         return description == null || description.trim().isEmpty()
                 ? Description.EMPTY_DESCRIPTION
@@ -217,6 +318,9 @@ public class MoviesStreamExtractor extends StreamExtractor {
 
     @Override
     public String getThumbnailUrl() {
+        if (posterOverride != null && !posterOverride.trim().isEmpty()) {
+            return posterOverride.trim();
+        }
         String poster = string(data, "poster");
         if (poster == null) {
             return "";
@@ -233,7 +337,7 @@ public class MoviesStreamExtractor extends StreamExtractor {
 
     @Override
     public long getLength() {
-        return parseDurationSeconds(data);
+        return lengthOverride > 0 ? lengthOverride : parseDurationSeconds(data);
     }
 
     @Override
@@ -244,6 +348,11 @@ public class MoviesStreamExtractor extends StreamExtractor {
     @Override
     public String getHlsUrl() {
         return hlsUrl;
+    }
+
+    @Override
+    public Map<String, String> getManifestRequestHeaders() throws ParsingException {
+        return manifestHeaders == null ? Collections.emptyMap() : manifestHeaders;
     }
 
     @Override
@@ -292,18 +401,23 @@ public class MoviesStreamExtractor extends StreamExtractor {
 
     @Override
     public String getErrorMessage() {
+        if (providerError != null && !providerError.isEmpty()) {
+            return providerError;
+        }
         if (errorMessage != null && !errorMessage.isEmpty()) {
             return errorMessage;
         }
         if (videoStreams.isEmpty() && hlsUrl.isEmpty()) {
-            return "No playable HTTPS stream was found for this title. "
-                    + "The backend did not return any supported source.";
+            return "لم يتم العثور على رابط تشغيل HTTPS لهذا العنصر.";
         }
         return null;
     }
 
     @Override
     public String getUploaderName() {
+        if (uploaderOverride != null && !uploaderOverride.trim().isEmpty()) {
+            return uploaderOverride.trim();
+        }
         return "MoviesHub";
     }
 
@@ -321,8 +435,30 @@ public class MoviesStreamExtractor extends StreamExtractor {
         errorMessage = null;
         hlsUrl = "";
         hlsMasterSelected = false;
+        titleOverride = null;
+        descriptionOverride = null;
+        posterOverride = null;
+        uploaderOverride = null;
+        lengthOverride = 0;
+        manifestHeaders = null;
+        providerError = null;
         videoStreams.clear();
         subtitles.clear();
+    }
+
+    private static String messageOf(final Exception e) {
+        Throwable current = e;
+        while (current != null) {
+            if (current instanceof Http.HttpException) {
+                return "تعذّر تحميل الصفحة (HTTP "
+                        + ((Http.HttpException) current).statusCode + ").";
+            }
+            if (current.getMessage() != null && !current.getMessage().trim().isEmpty()) {
+                return current.getMessage().trim();
+            }
+            current = current.getCause();
+        }
+        return "تعذّر تحميل هذا العنصر من المصدر. حاول مجددًا.";
     }
 
     private static String string(final JsonObject object, final String key) {

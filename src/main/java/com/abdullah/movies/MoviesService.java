@@ -3,6 +3,10 @@ package com.abdullah.movies;
 import static java.util.Collections.singletonList;
 import static org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCapability.VIDEO;
 
+import com.abdullah.movies.provider.CimaClubProvider;
+import com.abdullah.movies.provider.Provider;
+import com.abdullah.movies.provider.Providers;
+
 import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.channel.ChannelExtractor;
 import org.schabi.newpipe.extractor.channel.ChannelTabExtractor;
@@ -25,6 +29,7 @@ import org.schabi.newpipe.extractor.suggestion.SuggestionExtractor;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.List;
 
 public class MoviesService extends StreamingService {
@@ -32,33 +37,36 @@ public class MoviesService extends StreamingService {
     private static final String DEFAULT_BASE_URL = "https://movie-resolve.amr735637.workers.dev";
 
     private final PluginPreferences preferences;
+    private final List<Provider> providers;
 
     public MoviesService(final int id, final PluginPreferences preferences) {
         super(id, "MoviesHub", singletonList(VIDEO));
         this.preferences = preferences;
+        this.providers = Collections.unmodifiableList(Providers.create(preferences,
+                baseUrl(preferences), cimaClubUrl(preferences)));
     }
 
     @Override
     public String getBaseUrl() {
-        String url = preferences.getString("base_url");
-        if (url == null) {
-            url = "";
-        }
-        url = url.trim();
+        return baseUrl(preferences);
+    }
 
-        // PipePipe refuses cleartext HTTP; never let an http:// preference reach the player.
-        if (!url.regionMatches(true, 0, "https://", 0, 8)) {
-            url = DEFAULT_BASE_URL;
-        }
-        while (url.endsWith("/")) {
-            url = url.substring(0, url.length() - 1);
-        }
-        return url;
+    public List<Provider> getProviders() {
+        return providers;
+    }
+
+    public Provider getProvider(final String id) {
+        return Providers.find(providers, id);
     }
 
     @Override
     public LinkHandlerFactory getStreamLHFactory() {
         return new MoviesStreamLHFactory(this);
+    }
+
+    @Override
+    public ListLinkHandlerFactory getPlaylistLHFactory() {
+        return new MoviesPlaylistLHFactory(this);
     }
 
     @Override
@@ -68,7 +76,7 @@ public class MoviesService extends StreamingService {
             public String getUrl(final String query,
                                  final List<FilterItem> contentFilter,
                                  final List<FilterItem> sortFilter) {
-                return getBaseUrl() + "/search?q=" + urlEncode(query);
+                return SourceUrls.BASE + "/search?q=" + urlEncode(query);
             }
         };
     }
@@ -84,17 +92,17 @@ public class MoviesService extends StreamingService {
     }
 
     @Override
+    public PlaylistExtractor getPlaylistExtractor(final ListLinkHandler linkHandler) {
+        return new MoviesPlaylistExtractor(this, linkHandler);
+    }
+
+    @Override
     public ListLinkHandlerFactory getChannelLHFactory() {
         return null;
     }
 
     @Override
     public ListLinkHandlerFactory getChannelTabLHFactory() {
-        return null;
-    }
-
-    @Override
-    public ListLinkHandlerFactory getPlaylistLHFactory() {
         return null;
     }
 
@@ -131,15 +139,41 @@ public class MoviesService extends StreamingService {
     }
 
     @Override
-    public PlaylistExtractor getPlaylistExtractor(final ListLinkHandler linkHandler)
-            throws ExtractionException {
-        throw new ExtractionException("Playlists are not supported by MoviesHub");
-    }
-
-    @Override
     public CommentsExtractor getCommentsExtractor(final ListLinkHandler linkHandler)
             throws ExtractionException {
         throw new ExtractionException("Comments are not supported by MoviesHub");
+    }
+
+    private static String baseUrl(final PluginPreferences preferences) {
+        String url = preferences.getString("base_url");
+        if (url == null) {
+            url = "";
+        }
+        url = url.trim();
+
+        // PipePipe refuses cleartext HTTP; never let an http:// preference reach the player.
+        if (!url.regionMatches(true, 0, "https://", 0, 8)) {
+            url = DEFAULT_BASE_URL;
+        }
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        return url;
+    }
+
+    private static String cimaClubUrl(final PluginPreferences preferences) {
+        String url = preferences.getString("cimaclub_url");
+        if (url == null) {
+            url = "";
+        }
+        url = url.trim();
+        if (!url.regionMatches(true, 0, "https://", 0, 8)) {
+            url = CimaClubProvider.DEFAULT_BASE;
+        }
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        return url;
     }
 
     private static String urlEncode(final String value) {
