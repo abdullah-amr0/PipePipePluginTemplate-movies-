@@ -1,17 +1,17 @@
 {
   "plugins":[{
-    "apiVersion":"1.2",
-    "package":"myservice-8.ppp",
-    "sha256":"190103937377912001dd9d7cf49827db4903de6e9cd72cfa9a051b6fba2f80d9",
-    "signature":"i2xmG1i/+Ek45SJpjpGGY6P7Nc/HKFFnxaRD8x7En+5xWOdgRgLfYDFxYYJiFxL7uZYFTMIuE+RI5CivIrGoAg==",
+    "apiVersion":"1.1",
+    "package":"myservice-9.ppp",
+    "sha256":"da5641250d513ba18685d3d66fc8c0801a77379b375bb4873178b0e30bc753cf",
+    "signature":"UoUUk7dSMoolWOheY8Ahn/nQx/7TRZ6XtbV4oBcwO8BPf5VMewHpxlzjJHhiADiMAqRgcPfjyMtOtIoYcxkcBA==",
     "nsfw":false,
     "pluginId":"com.abdullah.movies",
     "author":"Abdullah",
     "name":"MoviesHub",
     "description":"بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub بالإضافة إلى MoviesHub",
     "publicKey":"snIG1ST1kXz6p2Udz9owzRRYi8ChbJeeLRctarMWu2Y=",
-    "versionName":"1.1.0",
-    "versionCode":8
+    "versionName":"1.1.1",
+    "versionCode":9
   }],
   "name":"My PipePipe Plugins",
   "formatVersion":1

@@ -1,9 +1,9 @@
 {
   "pluginId": "com.abdullah.movies",
   "name": "MoviesHub",
-  "versionCode": 8,
-  "versionName": "1.1.0",
-  "apiVersion": "1.2",
+  "versionCode": 9,
+  "versionName": "1.1.1",
+  "apiVersion": "1.1",
   "author": "Abdullah",
   "entryClass": "com.abdullah.movies.MoviesPlugin",
   "issueUrl": "https://github.com/abdullah-amr0",
@@ -11,39 +11,39 @@
   "icon": "icon.png",
   "settings": [
     {
-      "key": "sources",
-      "type": "multiselect",
-      "title": "المصادر",
-      "summary": "اختر المصادر التي تظهر في البحث. البحث يجمع نتائج كل المصادر المفعّلة.",
-      "values": [
-        {
-          "value": "movieshub",
-          "title": "MoviesHub (TMDB + أرشيف + Jellyfin)"
-        },
-        {
-          "value": "netflix",
-          "title": "Netflix (NetMirror)"
-        },
-        {
-          "value": "primevideo",
-          "title": "Prime Video (NetMirror)"
-        },
-        {
-          "value": "hotstar",
-          "title": "Hotstar / Disney+ (NetMirror)"
-        },
-        {
-          "value": "cimaclub",
-          "title": "CimaClub (عربي)"
-        }
-      ],
-      "default": [
-        "movieshub",
-        "netflix",
-        "primevideo",
-        "hotstar",
-        "cimaclub"
-      ]
+      "key": "source_movieshub",
+      "type": "boolean",
+      "title": "MoviesHub (TMDB + أرشيف + Jellyfin)",
+      "summary": "المصدر الأصلي: أفلام من TMDB مع تشغيل من archive.org أو خادم Jellyfin.",
+      "default": true
+    },
+    {
+      "key": "source_netflix",
+      "type": "boolean",
+      "title": "Netflix (NetMirror)",
+      "summary": "أفلام ومسلسلات كتالوج Netflix عبر NetMirror.",
+      "default": true
+    },
+    {
+      "key": "source_primevideo",
+      "type": "boolean",
+      "title": "Prime Video (NetMirror)",
+      "summary": "أفلام ومسلسلات كتالوج Prime Video عبر NetMirror.",
+      "default": true
+    },
+    {
+      "key": "source_hotstar",
+      "type": "boolean",
+      "title": "Hotstar / Disney+ (NetMirror)",
+      "summary": "أفلام ومسلسلات كتالوج Hotstar وDisney+ عبر NetMirror.",
+      "default": true
+    },
+    {
+      "key": "source_cimaclub",
+      "type": "boolean",
+      "title": "CimaClub (عربي)",
+      "summary": "أفلام ومسلسلات عربية مترجمة من CimaClub.",
+      "default": true
     },
     {
       "key": "base_url",

@@ -59,6 +59,10 @@ public class MoviesSearchExtractor extends SearchExtractor {
         if (query == null || query.trim().isEmpty()) {
             return;
         }
+        if (providers.isEmpty()) {
+            throw new ExtractionException(
+                    "كل المصادر معطّلة. فعّل مصدرًا واحدًا على الأقل من إعدادات إضافة MoviesHub.");
+        }
 
         final List<Callable<List<MediaItem>>> tasks = new ArrayList<>();
         for (final Provider provider : providers) {

@@ -15,8 +15,8 @@ Movies open as normal videos. Series are exposed as playlists whose items are
 the episodes of every season. Each result is labelled with its source, so the
 same title found on several sources shows up once per source.
 
-The `sources` setting chooses which sources take part in a search; the base
-URLs of the Worker and CimaClub can also be changed there.
+Each source has its own on/off switch in the plugin settings; the base URLs of
+the Worker and CimaClub can also be changed there.
 
 ## Installing
 
@@ -26,11 +26,12 @@ Add this index URL as a plugin repository in PipePipe:
 https://raw.githubusercontent.com/abdullah-amr0/PipePipePluginTemplate-movies-/main/repo/index.json
 ```
 
-The plugin needs a PipePipe build with plugin API 1.2 (multiselect settings).
+The plugin targets plugin API 1.1, so it works with every PipePipe release that
+supports plugins (including the current stable 5.6.x).
 
 > **Upgrading from 1.0.x:** the original signing key was lost and a new one was
 > generated, so the host refuses to upgrade across the key change. Uninstall
-> the old MoviesHub plugin first, then install 1.1.0.
+> the old MoviesHub plugin first, then install 1.1.1.
 
 ## How it is put together
 
@@ -56,8 +57,8 @@ IP and per-stream headers are preserved.
 ## Adding another source
 
 1. Implement `Provider` and return provider-neutral models.
-2. Register it in `Providers.create()` and add its id to the `sources`
-   setting in `plugin.json`.
+2. Register it in `Providers.create()` and add a `boolean` switch for it in
+   `plugin.json` (for example `source_newsite`) so users can turn it off.
 3. If it uses an embed host that is not Doodstream/Mixdrop, teach
    `Resolvers` about it and add the host to `Resolvers.supported()`.
 
@@ -120,13 +121,13 @@ The plugin package contains only your own code. These libraries are `compileOnly
 | `name` | Must equal the `StreamingService` name. |
 | `versionCode` | Integer, increase with every release. |
 | `versionName` | Shown to users. |
-| `apiVersion` | `major.minor` of the plugin API you build against. This plugin needs `1.2` (`multiselect` settings); a host loads plugins with the same major and a minor not above its own. |
+| `apiVersion` | `major.minor` of the plugin API you build against. This plugin uses `1.1` (string and boolean settings); a host loads plugins with the same major and a minor not above its own. |
 | `author` | Required. Shown in the plugin list. |
 | `entryClass` | Class implementing `PipePipePlugin`. |
 | `issueUrl` | Optional, https. Where users report bugs of your plugin. When a failure comes from your code, PipePipe sends the user here instead of its own tracker; without it they are told to reach you by the author name. |
 | `description` | Optional. |
 | `icon` | Optional, path of a PNG/WebP in the package. Square, single color, transparent background, at most 512 px. The app tints it. |
-| `settings` | Optional list of `string`, `boolean`, `select` or `multiselect` settings. The app renders them; read the values with `context.getPreferences()` (`getString`, `getBoolean`, `getStringSet`). A multiselect is `{"type": "multiselect", "values": [...], "default": [...]}` and needs apiVersion `1.2`. |
+| `settings` | Optional list of `string` or `boolean` settings. The app renders them; read the values with `context.getPreferences()` (`getString`, `getBoolean`). API 1.2 also adds `select`/`multiselect`, but they are not used here so the plugin keeps working on current stable PipePipe releases. |
 | `login` | Optional cookie login: `{"url": "https://...", "cookie": "<cookie name>", "key": "<preference key>"}`. The settings page gets Login and Log out buttons. Login opens `url` in a web view and, once the cookie is set, stores the cookie header under `key` (default `login_cookies`); log out stores an empty string. Read it with `context.getPreferences()`, `addChangeListener` reports changes. `url` must be https. |
 | `theme` | Optional primary colors, applied by the app as an overlay on its light, dark and black themes while your service is selected: `{"light": "#F57C00", "dark": "#A35300"}`. Colors are `#RRGGBB`. At least one of `light` and `dark` is needed, a missing one is taken from the other; the black theme uses `dark`. The status bar uses the primary color; the accent color is black in the light theme and white in the dark theme, and cannot be configured. |
 

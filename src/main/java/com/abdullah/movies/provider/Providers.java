@@ -5,9 +5,7 @@ import org.schabi.newpipe.extractor.plugin.PluginPreferences;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 /** Builds the enabled provider list from the plugin settings. */
 public final class Providers {
@@ -27,34 +25,30 @@ public final class Providers {
     public static List<Provider> create(final PluginPreferences preferences,
                                         final String workerBaseUrl,
                                         final String cimaClubUrl) {
-        Set<String> enabled = preferences == null
-                ? new LinkedHashSet<String>() : preferences.getStringSet("sources");
-        if (enabled == null || enabled.isEmpty()) {
-            enabled = new LinkedHashSet<>(ALL);
-        }
-
+        // Plugin API 1.1 only offers string/boolean settings, so every source is a switch.
+        // The manifest defaults all of them to true; the null check keeps a host without
+        // preferences (tests, a fresh install) fully enabled.
         final List<Provider> providers = new ArrayList<>();
-        if (enabled.contains(MOVIESHUB)) {
+        if (enabled(preferences, "source_movieshub")) {
             providers.add(new MoviesHubProvider(workerBaseUrl));
         }
-        if (enabled.contains(NETFLIX)) {
+        if (enabled(preferences, "source_netflix")) {
             providers.add(new NetMirrorProvider(NETFLIX, "Netflix", "nf"));
         }
-        if (enabled.contains(PRIME_VIDEO)) {
+        if (enabled(preferences, "source_primevideo")) {
             providers.add(new NetMirrorProvider(PRIME_VIDEO, "Prime Video", "pv"));
         }
-        if (enabled.contains(HOTSTAR)) {
+        if (enabled(preferences, "source_hotstar")) {
             providers.add(new NetMirrorProvider(HOTSTAR, "Hotstar", "hs"));
         }
-        if (enabled.contains(CIMACLUB)) {
+        if (enabled(preferences, "source_cimaclub")) {
             providers.add(new CimaClubProvider(cimaClubUrl));
         }
-
-        // A search screen with no source is useless; fall back to the always available one.
-        if (providers.isEmpty()) {
-            providers.add(new MoviesHubProvider(workerBaseUrl));
-        }
         return Collections.unmodifiableList(providers);
+    }
+
+    private static boolean enabled(final PluginPreferences preferences, final String key) {
+        return preferences == null || preferences.getBoolean(key);
     }
 
     public static Provider find(final List<Provider> providers, final String id) {
