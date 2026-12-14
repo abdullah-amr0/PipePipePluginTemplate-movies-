@@ -1,13 +1,13 @@
 {
   "pluginId": "com.abdullah.movies",
   "name": "MoviesHub",
-  "versionCode": 9,
-  "versionName": "1.1.1",
+  "versionCode": 10,
+  "versionName": "1.2.0",
   "apiVersion": "1.1",
   "author": "Abdullah",
   "entryClass": "com.abdullah.movies.MoviesPlugin",
   "issueUrl": "https://github.com/abdullah-amr0",
-  "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub بالإضافة إلى MoviesHub",
+  "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
   "icon": "icon.png",
   "settings": [
     {
@@ -46,6 +46,13 @@
       "default": true
     },
     {
+      "key": "source_wecima",
+      "type": "boolean",
+      "title": "Wecima (عربي)",
+      "summary": "أفلام ومسلسلات عربية مترجمة ومدبلجة من Wecima، مع حلقات كل المواسم.",
+      "default": true
+    },
+    {
       "key": "base_url",
       "type": "string",
       "title": "رابط MoviesHub",
@@ -58,6 +65,13 @@
       "title": "رابط CimaClub",
       "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق CimaClub. يجب أن يبدأ بـ https://",
       "default": "https://w.cimacub.com"
+    },
+    {
+      "key": "wecima_url",
+      "type": "string",
+      "title": "رابط Wecima",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق Wecima. يجب أن يبدأ بـ https://",
+      "default": "https://wecima.lifestyle"
     }
   ]
 }

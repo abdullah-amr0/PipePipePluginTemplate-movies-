@@ -3,6 +3,7 @@ package com.abdullah.movies.model;
 import com.abdullah.movies.util.Text;
 
 import org.schabi.newpipe.extractor.MediaFormat;
+import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.SubtitlesStream;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 
@@ -24,6 +25,7 @@ public final class MediaDetails {
     public Map<String, String> manifestHeaders;
 
     public final List<VideoStream> videoStreams = new ArrayList<>();
+    public final List<AudioStream> audioStreams = new ArrayList<>();
     public final List<SubtitlesStream> subtitles = new ArrayList<>();
 
     public Map<String, String> headers(final String referer) {

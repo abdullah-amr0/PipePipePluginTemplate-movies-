@@ -15,16 +15,18 @@ public final class Providers {
     public static final String PRIME_VIDEO = "primevideo";
     public static final String HOTSTAR = "hotstar";
     public static final String CIMACLUB = "cimaclub";
+    public static final String WECIMA = "wecima";
 
     public static final List<String> ALL = Collections.unmodifiableList(Arrays.asList(
-            MOVIESHUB, NETFLIX, PRIME_VIDEO, HOTSTAR, CIMACLUB));
+            MOVIESHUB, NETFLIX, PRIME_VIDEO, HOTSTAR, CIMACLUB, WECIMA));
 
     private Providers() {
     }
 
     public static List<Provider> create(final PluginPreferences preferences,
                                         final String workerBaseUrl,
-                                        final String cimaClubUrl) {
+                                        final String cimaClubUrl,
+                                        final String wecimaUrl) {
         // Plugin API 1.1 only offers string/boolean settings, so every source is a switch.
         // The manifest defaults all of them to true; the null check keeps a host without
         // preferences (tests, a fresh install) fully enabled.
@@ -43,6 +45,9 @@ public final class Providers {
         }
         if (enabled(preferences, "source_cimaclub")) {
             providers.add(new CimaClubProvider(cimaClubUrl));
+        }
+        if (enabled(preferences, "source_wecima")) {
+            providers.add(new WecimaProvider(wecimaUrl));
         }
         return Collections.unmodifiableList(providers);
     }

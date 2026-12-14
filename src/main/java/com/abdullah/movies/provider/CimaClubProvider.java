@@ -106,9 +106,17 @@ public final class CimaClubProvider implements Provider {
 
     @Override
     public List<MediaItem> search(final Downloader downloader, final String query) throws Exception {
-        final String html = checked(Http.body(downloader,
-                baseUrl + "/?s=" + Urls.encode(query), headers(null)), "صفحة البحث في CimaClub");
-        final List<Block> blocks = parseBlocks(html);
+        final List<Block> blocks = new ArrayList<>(searchBlocks(downloader, query));
+        // A dubbed copy is often published as its own CimaClub page. Search for it as well so
+        // an Arabic viewer does not silently get only the subtitled version.
+        final String lower = query == null ? "" : query.toLowerCase(Locale.ROOT);
+        if (!lower.contains("مدبلج") && !lower.contains("dubbed")) {
+            try {
+                blocks.addAll(searchBlocks(downloader, query + " مدبلج"));
+            } catch (final Exception ignored) {
+                // the normal results are still useful when the extra query fails
+            }
+        }
         if (blocks.isEmpty()) {
             return Collections.emptyList();
         }
@@ -135,6 +143,13 @@ public final class CimaClubProvider implements Provider {
         }
         items.addAll(seriesItems(downloader, new ArrayList<>(series.values())));
         return items;
+    }
+
+    private List<Block> searchBlocks(final Downloader downloader, final String query)
+            throws Exception {
+        return parseBlocks(checked(Http.body(downloader,
+                baseUrl + "/?s=" + Urls.encode(query), headers(null)),
+                "صفحة البحث في CimaClub"));
     }
 
     private List<MediaItem> seriesItems(final Downloader downloader, final List<Block> blocks) {
@@ -425,9 +440,13 @@ public final class CimaClubProvider implements Provider {
     }
 
     private static String seriesKey(final String title) {
+        // Keep dubbed and subtitled releases of the same show apart: they are separate
+        // catalogue entries and the viewer may specifically want the dub.
+        final String flavor = title.contains("مدبلج") ? "|dub"
+                : title.contains("مترجم") ? "|sub" : "";
         String value = SERIES_GROUP.matcher(title).replaceAll(" ");
         value = Text.clean(value);
-        return value.toLowerCase(Locale.ROOT);
+        return value.toLowerCase(Locale.ROOT) + flavor;
     }
 
     private static String movieKey(final String title) {
@@ -630,11 +649,23 @@ public final class CimaClubProvider implements Provider {
     }
 
     private static int arabicNumber(final String text) {
-        final String[] words = {"الأول", "الاول", "الثاني", "الثالث", "الرابع", "الخامس",
-                "السادس", "السابع", "الثامن", "التاسع", "العاشر"};
+        final String[][] words = {
+                {"الأول", "الاول"},
+                {"الثاني"},
+                {"الثالث"},
+                {"الرابع"},
+                {"الخامس"},
+                {"السادس"},
+                {"السابع"},
+                {"الثامن"},
+                {"التاسع"},
+                {"العاشر"}
+        };
         for (int i = 0; i < words.length; i++) {
-            if (text.contains(words[i])) {
-                return i + 1;
+            for (final String word : words[i]) {
+                if (text.contains(word)) {
+                    return i + 1;
+                }
             }
         }
         return 0;

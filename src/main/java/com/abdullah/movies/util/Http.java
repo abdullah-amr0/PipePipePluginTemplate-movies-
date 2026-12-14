@@ -45,6 +45,47 @@ public final class Http {
         return response.responseBody();
     }
 
+    /** Sends an application/x-www-form-urlencoded POST, used by the Arabic AJAX endpoints. */
+    public static String postForm(final Downloader downloader, final String url,
+                                  final Map<String, String> form,
+                                  final Map<String, String> headers) throws Exception {
+        final StringBuilder body = new StringBuilder();
+        if (form != null) {
+            for (final Map.Entry<String, String> entry : form.entrySet()) {
+                if (body.length() > 0) {
+                    body.append('&');
+                }
+                body.append(encode(entry.getKey())).append('=')
+                        .append(encode(entry.getValue()));
+            }
+        }
+        final Request.Builder builder = Request.newBuilder()
+                .post(url, body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        builder.setHeader("User-Agent", CHROME_UA);
+        builder.setHeader("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+        if (headers != null) {
+            for (final Map.Entry<String, String> header : headers.entrySet()) {
+                if (header.getKey() != null && header.getValue() != null) {
+                    builder.setHeader(header.getKey(), header.getValue());
+                }
+            }
+        }
+        final Response response = downloader.execute(builder.build());
+        if (response.responseCode() < 200 || response.responseCode() >= 300) {
+            throw new HttpException(url, response.responseCode());
+        }
+        return response.responseBody();
+    }
+
+    private static String encode(final String value) {
+        try {
+            return java.net.URLEncoder.encode(value == null ? "" : value,
+                    java.nio.charset.StandardCharsets.UTF_8.name());
+        } catch (final Exception e) {
+            return "";
+        }
+    }
+
     public static String finalUrl(final Response response, final String fallback) {
         final String latest = response.latestUrl();
         return latest == null || latest.trim().isEmpty() ? fallback : latest.trim();

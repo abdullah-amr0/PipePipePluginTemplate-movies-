@@ -43,8 +43,14 @@ public final class Resolvers {
         final String host = Urls.hostOf(embedUrl);
         return host != null && (host.contains("dood")
                 || host.contains("my3cloud")
+                || host.contains("playmogo")
+                || host.contains("luluvdo")
+                || host.contains("audinifer")
+                || host.contains("hgcloud")
                 || host.contains("mixdrop")
-                || host.contains("mxdrop"));
+                || host.contains("mxdrop")
+                || host.contains("1xdrop")
+                || host.contains("updown"));
     }
 
     /**
@@ -98,11 +104,17 @@ public final class Resolvers {
         if (host == null) {
             return null;
         }
-        if (host.contains("mixdrop") || host.contains("mxdrop")) {
+        if (host.contains("mixdrop") || host.contains("mxdrop")
+                || host.contains("1xdrop")) {
             return mixdrop(downloader, embed);
         }
-        if (host.contains("dood") || host.contains("my3cloud")) {
+        if (host.contains("dood") || host.contains("my3cloud")
+                || host.contains("playmogo") || host.contains("luluvdo")
+                || host.contains("audinifer") || host.contains("hgcloud")) {
             return doodstream(downloader, embed);
+        }
+        if (host.contains("updown")) {
+            return updown(downloader, embed);
         }
         return null;
     }
@@ -150,6 +162,39 @@ public final class Resolvers {
         streamHeaders.put("Referer", Http.origin(embedFinal) + "/");
         streamHeaders.put("User-Agent", Http.CHROME_UA);
         return new ResolvedStream(Urls.https(url), qualityOf(html), "Doodstream",
+                streamHeaders);
+    }
+
+    // ------------------------------------------------------------------
+    // UpDown (Wecima's main direct-file host)
+    // ------------------------------------------------------------------
+
+    private static ResolvedStream updown(final Downloader downloader, final String embedUrl)
+            throws Exception {
+        final Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Referer", "https://" + Urls.hostOf(embedUrl) + "/");
+        final Response response = Http.get(downloader, embedUrl, headers);
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("UpDown is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, embedUrl);
+        final String unpacked = JsUnpacker.unpack(html);
+        final String script = unpacked == null ? html : unpacked;
+
+        String url = JsUnpacker.find(script,
+                "file\\s*:\\s*[\"'](https?://[^\"']+\\.mp4[^\"']*)[\"']");
+        if (url == null) {
+            url = JsUnpacker.find(script, "(https?://[^\"'\\s<>]+\\.mp4[^\"'\\s<>]*)");
+        }
+        if (url == null) {
+            throw new IllegalStateException("UpDown file URL not found");
+        }
+
+        final Map<String, String> streamHeaders = new LinkedHashMap<>();
+        streamHeaders.put("Referer", Http.origin(embedFinal) + "/");
+        streamHeaders.put("User-Agent", Http.CHROME_UA);
+        return new ResolvedStream(Urls.https(url), qualityOf(html), "UpDown",
                 streamHeaders);
     }
 
@@ -214,6 +259,7 @@ public final class Resolvers {
     /** Exposed for diagnostics: the hosts a provider knows how to resolve. */
     public static Set<String> hosts() {
         return Collections.unmodifiableSet(new LinkedHashSet<>(java.util.Arrays.asList(
-                "doodstream", "my3cloud", "mixdrop", "mxdrop")));
+                "doodstream", "my3cloud", "playmogo", "luluvdo", "audinifer", "hgcloud",
+                "mixdrop", "mxdrop", "1xdrop", "updown")));
     }
 }

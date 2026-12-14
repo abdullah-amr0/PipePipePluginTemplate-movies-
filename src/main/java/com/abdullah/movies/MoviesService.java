@@ -6,6 +6,7 @@ import static org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCap
 import com.abdullah.movies.provider.CimaClubProvider;
 import com.abdullah.movies.provider.Provider;
 import com.abdullah.movies.provider.Providers;
+import com.abdullah.movies.provider.WecimaProvider;
 
 import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.channel.ChannelExtractor;
@@ -43,7 +44,7 @@ public class MoviesService extends StreamingService {
         super(id, "MoviesHub", singletonList(VIDEO));
         this.preferences = preferences;
         this.providers = Collections.unmodifiableList(Providers.create(preferences,
-                baseUrl(preferences), cimaClubUrl(preferences)));
+                baseUrl(preferences), cimaClubUrl(preferences), wecimaUrl(preferences)));
     }
 
     @Override
@@ -169,6 +170,21 @@ public class MoviesService extends StreamingService {
         url = url.trim();
         if (!url.regionMatches(true, 0, "https://", 0, 8)) {
             url = CimaClubProvider.DEFAULT_BASE;
+        }
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        return url;
+    }
+
+    private static String wecimaUrl(final PluginPreferences preferences) {
+        String url = preferences.getString("wecima_url");
+        if (url == null) {
+            url = "";
+        }
+        url = url.trim();
+        if (!url.regionMatches(true, 0, "https://", 0, 8)) {
+            url = WecimaProvider.DEFAULT_BASE;
         }
         while (url.endsWith("/")) {
             url = url.substring(0, url.length() - 1);

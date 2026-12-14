@@ -11,18 +11,25 @@ import com.abdullah.movies.util.Urls;
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
+import org.schabi.newpipe.extractor.MediaFormat;
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Response;
+import org.schabi.newpipe.extractor.stream.AudioStream;
+import org.schabi.newpipe.extractor.stream.DeliveryMethod;
+import org.schabi.newpipe.extractor.stream.SubtitlesStream;
+import org.schabi.newpipe.extractor.stream.VideoStream;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -190,6 +197,7 @@ public final class NetMirrorProvider implements Provider {
         final String referer = firstNonEmpty(player.getString("referer", ""), DEFAULT_REFERER);
         details.manifestHeaders.put("Referer", referer);
         details.manifestHeaders.put("User-Agent", USER_AGENT);
+        exposeHlsRenditions(downloader, video, details);
 
         if (seriesId != null && !seriesId.isEmpty()) {
             final JsonObject show;
@@ -233,6 +241,334 @@ public final class NetMirrorProvider implements Provider {
             details.durationSeconds = Text.runtimeSeconds(show.getString("runtime", ""));
         }
         return details;
+    }
+
+    /**
+     * NetMirror's player endpoint returns an HLS master whose video variants are video-only
+     * and whose audio languages are separate {@code EXT-X-MEDIA} renditions. Splitting them
+     * gives PipePipe a real quality menu (480p/720p/1080p) and its native audio-track menu
+     * with every dub available for the title, instead of silently playing the first one.
+     */
+    private void exposeHlsRenditions(final Downloader downloader, final String masterUrl,
+                                     final MediaDetails details) {
+        final Map<String, String> headers = details.manifestHeaders;
+        try {
+            final HlsPlaylist playlist = HlsPlaylist.parse(masterUrl,
+                    Http.body(downloader, masterUrl, headers));
+            if (playlist == null || playlist.variants.isEmpty()) {
+                return;
+            }
+            final boolean separateAudio = playlist.hasSeparateAudio();
+
+            for (int i = 0; i < playlist.variants.size(); i++) {
+                final HlsPlaylist.Variant variant = playlist.variants.get(i);
+                final VideoStream.Builder builder = new VideoStream.Builder()
+                        .setId("hls_" + i + "_" + variant.resolution)
+                        .setContent(variant.uri, true)
+                        .setIsVideoOnly(separateAudio)
+                        .setResolution(variant.resolution)
+                        .setMediaFormat(MediaFormat.MPEG_4)
+                        .setDeliveryMethod(DeliveryMethod.HLS);
+                builder.setRequestHeaders(headers);
+                try {
+                    details.videoStreams.add(builder.build());
+                } catch (final Exception ignored) {
+                    // one malformed variant must not hide the others
+                }
+            }
+
+            if (separateAudio) {
+                // Adaptive "Auto" entry. Audio is deliberately removed from this manifest so
+                // the player merges exactly the language selected in its audio menu.
+                try {
+                    final VideoStream auto = new VideoStream.Builder()
+                            .setId("hls_auto")
+                            .setContent(playlist.videoOnlyMaster(), false)
+                            .setManifestUrl(masterUrl)
+                            .setIsVideoOnly(true)
+                            .setResolution("Auto")
+                            .setMediaFormat(MediaFormat.MPEG_4)
+                            .setDeliveryMethod(DeliveryMethod.HLS)
+                            .build();
+                    auto.setRequestHeaders(headers);
+                    details.videoStreams.add(auto);
+                } catch (final Exception ignored) {
+                    // explicit variants still play
+                }
+
+                addAudioRenditions(playlist, headers, details);
+                details.hlsUrl = "";
+            } else {
+                // The variants already contain audio. Do not add the full master as well,
+                // otherwise the player would expose the same source twice.
+                details.hlsUrl = "";
+            }
+
+            addSubtitleRenditions(playlist, headers, details);
+        } catch (final Exception ignored) {
+            // Keep the plain master URL as a fallback when the playlist cannot be fetched.
+        }
+    }
+
+    private static void addAudioRenditions(final HlsPlaylist playlist,
+                                           final Map<String, String> headers,
+                                           final MediaDetails details) {
+        if (playlist.audio.isEmpty()) {
+            return;
+        }
+        int arabic = -1;
+        int manifestDefault = -1;
+        int english = -1;
+        for (int i = 0; i < playlist.audio.size(); i++) {
+            final HlsPlaylist.Rendition rendition = playlist.audio.get(i);
+            final String locale = localeOf(rendition.language, rendition.name);
+            final String name = rendition.name == null ? "" : rendition.name.toLowerCase(Locale.ROOT);
+            if (isArabic(locale, name)) {
+                if (arabic < 0) {
+                    arabic = i;
+                }
+            }
+            if ("en".equals(locale) && english < 0) {
+                english = i;
+            }
+            if (rendition.isDefault && manifestDefault < 0) {
+                manifestDefault = i;
+            }
+        }
+        final int preferred = arabic >= 0 ? arabic
+                : manifestDefault >= 0 ? manifestDefault
+                : english >= 0 ? english : 0;
+
+        final Map<String, Integer> seen = new LinkedHashMap<>();
+        for (int i = 0; i < playlist.audio.size(); i++) {
+            final HlsPlaylist.Rendition rendition = playlist.audio.get(i);
+            final String locale = localeOf(rendition.language, rendition.name);
+            String trackId = locale;
+            final Integer count = seen.get(locale);
+            if (count == null) {
+                seen.put(locale, 1);
+            } else {
+                seen.put(locale, count + 1);
+                trackId = locale + "." + (count + 1);
+            }
+            String name = rendition.name == null || rendition.name.trim().isEmpty()
+                    ? displayName(locale) : rendition.name.trim();
+            if (i == preferred) {
+                name = name + (arabic >= 0 ? " (Default)" : " (Original)");
+            }
+            try {
+                final AudioStream.Builder builder = new AudioStream.Builder()
+                        .setId("audio_" + i + "_" + locale)
+                        .setContent(rendition.uri, true)
+                        .setMediaFormat(MediaFormat.M4A)
+                        .setCodec("aac")
+                        .setAverageBitrate(128000)
+                        .setDeliveryMethod(DeliveryMethod.HLS)
+                        .setAudioTrackId(trackId)
+                        .setAudioTrackName(name)
+                        .setAudioLocale(locale);
+                builder.setRequestHeaders(headers);
+                details.audioStreams.add(builder.build());
+            } catch (final Exception ignored) {
+                // keep the other languages available
+            }
+        }
+    }
+
+    private static void addSubtitleRenditions(final HlsPlaylist playlist,
+                                              final Map<String, String> headers,
+                                              final MediaDetails details) {
+        // Duplicate language tags are common (normal track + closed captions). Keep one per
+        // tag, preferring the plain track over the "[CC]" / "(1)" variants.
+        final Map<String, HlsPlaylist.Rendition> unique = new LinkedHashMap<>();
+        for (final HlsPlaylist.Rendition rendition : playlist.subtitles) {
+            final String tag = localeOf(rendition.language, rendition.name);
+            if (tag.isEmpty() || "und".equalsIgnoreCase(tag)) {
+                continue;
+            }
+            final HlsPlaylist.Rendition present = unique.get(tag);
+            if (present == null || simplerName(rendition.name, present.name)) {
+                unique.put(tag, rendition);
+            }
+        }
+        int index = 0;
+        final Set<String> seenUrls = new HashSet<>();
+        for (final Map.Entry<String, HlsPlaylist.Rendition> entry : unique.entrySet()) {
+            final String tag = entry.getKey();
+            final String url = subtitleFileUrl(entry.getValue().uri);
+            if (url == null || !seenUrls.add(url)) {
+                continue;
+            }
+            try {
+                final SubtitlesStream.Builder builder = new SubtitlesStream.Builder()
+                        .setId("sub_" + tag + "_" + index++)
+                        .setContent(url, true)
+                        .setMediaFormat(MediaFormat.VTT)
+                        .setLanguageCode(tag)
+                        .setAutoGenerated(false);
+                builder.setRequestHeaders(headers);
+                details.subtitles.add(builder.build());
+            } catch (final Exception ignored) {
+                // an unusual language tag must not break playback
+            }
+        }
+    }
+
+    private static boolean simplerName(final String candidate, final String present) {
+        return simpleName(candidate) && !simpleName(present);
+    }
+
+    private static boolean simpleName(final String name) {
+        return name != null && !name.contains("[") && !name.contains("(");
+    }
+
+    private static String subtitleFileUrl(final String playlistUrl) {
+        if (playlistUrl == null) {
+            return null;
+        }
+        // The subtitle rendition is a one-file HLS playlist whose only segment is the VTT.
+        // NetMirror exposes both, and the VTT file is the same URL with a different suffix.
+        final String vtt = playlistUrl.replaceAll("(?i)\\.m3u8(?=$|[?#])", ".vtt");
+        // Some tracks are named like "en.[CC].vtt"; brackets are legal in the CDN path but
+        // some HTTP clients refuse them unless they are percent-encoded.
+        return vtt.replace(" ", "%20")
+                .replace("[", "%5B")
+                .replace("]", "%5D")
+                .replace("(", "%28")
+                .replace(")", "%29");
+    }
+
+    private static boolean isArabic(final String locale, final String name) {
+        return "ar".equals(locale) || "ara".equals(locale)
+                || name.contains("arab") || name.contains("عرب");
+    }
+
+    private static String displayName(final String locale) {
+        try {
+            final Locale parsed = Locale.forLanguageTag(locale);
+            final String name = parsed.getDisplayLanguage(Locale.ENGLISH);
+            if (!name.isEmpty()) {
+                return name;
+            }
+        } catch (final Exception ignored) {
+            // fall through
+        }
+        return locale;
+    }
+
+    /** Maps the ISO 639-2 codes Netflix uses to the BCP-47 tags PipePipe expects. */
+    private static String localeOf(final String language, final String name) {
+        String tag = HlsPlaylist.languageTag(language);
+        if (tag.isEmpty() || "und".equalsIgnoreCase(tag)) {
+            final String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
+            if (lower.contains("arab") || lower.contains("عرب")) {
+                return "ar";
+            }
+            return "und";
+        }
+        switch (tag) {
+            case "ara":
+                return "ar";
+            case "ben":
+                return "bn";
+            case "bul":
+                return "bg";
+            case "cat":
+                return "ca";
+            case "ces":
+            case "cze":
+                return "cs";
+            case "dan":
+                return "da";
+            case "deu":
+            case "ger":
+                return "de";
+            case "ell":
+            case "gre":
+                return "el";
+            case "eng":
+                return "en";
+            case "eus":
+            case "baq":
+                return "eu";
+            case "fil":
+                return "fil";
+            case "fin":
+                return "fi";
+            case "fra":
+            case "fre":
+                return "fr";
+            case "glg":
+                return "gl";
+            case "heb":
+                return "he";
+            case "hin":
+                return "hi";
+            case "hrv":
+                return "hr";
+            case "hun":
+                return "hu";
+            case "ind":
+                return "id";
+            case "ita":
+                return "it";
+            case "jpn":
+                return "ja";
+            case "kan":
+                return "kn";
+            case "kor":
+                return "ko";
+            case "mal":
+                return "ml";
+            case "mar":
+                return "mr";
+            case "msa":
+            case "may":
+                return "ms";
+            case "nld":
+            case "dut":
+                return "nl";
+            case "nor":
+            case "nob":
+                return "nb";
+            case "pol":
+                return "pl";
+            case "por":
+                return "pt";
+            case "ron":
+            case "rum":
+                return "ro";
+            case "rus":
+                return "ru";
+            case "slk":
+            case "slo":
+                return "sk";
+            case "slv":
+                return "sl";
+            case "spa":
+                return "es";
+            case "srp":
+                return "sr";
+            case "swe":
+                return "sv";
+            case "tam":
+                return "ta";
+            case "tel":
+                return "te";
+            case "tha":
+                return "th";
+            case "tur":
+                return "tr";
+            case "ukr":
+                return "uk";
+            case "vie":
+                return "vi";
+            case "zho":
+            case "chi":
+                return "zh";
+            default:
+                return tag;
+        }
     }
 
     @Override

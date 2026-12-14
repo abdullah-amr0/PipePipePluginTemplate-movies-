@@ -77,6 +77,7 @@ public class MoviesStreamExtractor extends StreamExtractor {
     private String providerError;
 
     private final List<VideoStream> videoStreams = new ArrayList<>();
+    private final List<AudioStream> audioStreams = new ArrayList<>();
     private final List<SubtitlesStream> subtitles = new ArrayList<>();
 
     public MoviesStreamExtractor(final StreamingService service, final LinkHandler linkHandler) {
@@ -191,6 +192,11 @@ public class MoviesStreamExtractor extends StreamExtractor {
         for (final VideoStream stream : details.videoStreams) {
             if (stream != null) {
                 videoStreams.add(stream);
+            }
+        }
+        for (final AudioStream stream : details.audioStreams) {
+            if (stream != null) {
+                audioStreams.add(stream);
             }
         }
         subtitles.addAll(details.subtitles);
@@ -371,12 +377,12 @@ public class MoviesStreamExtractor extends StreamExtractor {
     }
 
     /**
-     * HLS audio renditions are handled by the player through the master playlist.
-     * Progressive sources must therefore be muxed (video + audio) files.
+     * HLS audio renditions exposed by the providers. PipePipe merges the selected one with
+     * the video-only HLS variant, which is what makes the audio-language menu work.
      */
     @Override
     public List<AudioStream> getAudioStreams() {
-        return Collections.emptyList();
+        return new ArrayList<>(audioStreams);
     }
 
     @Override
@@ -443,6 +449,7 @@ public class MoviesStreamExtractor extends StreamExtractor {
         manifestHeaders = null;
         providerError = null;
         videoStreams.clear();
+        audioStreams.clear();
         subtitles.clear();
     }
 
