@@ -4,6 +4,7 @@ import static java.util.Collections.singletonList;
 import static org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCapability.VIDEO;
 
 import com.abdullah.movies.provider.CimaClubProvider;
+import com.abdullah.movies.provider.MySeedProvider;
 import com.abdullah.movies.provider.Provider;
 import com.abdullah.movies.provider.Providers;
 import com.abdullah.movies.provider.WecimaProvider;
@@ -44,7 +45,8 @@ public class MoviesService extends StreamingService {
         super(id, "MoviesHub", singletonList(VIDEO));
         this.preferences = preferences;
         this.providers = Collections.unmodifiableList(Providers.create(preferences,
-                baseUrl(preferences), cimaClubUrl(preferences), wecimaUrl(preferences)));
+                baseUrl(preferences), cimaClubUrl(preferences), wecimaUrl(preferences),
+                mySeedUrl(preferences)));
     }
 
     @Override
@@ -185,6 +187,21 @@ public class MoviesService extends StreamingService {
         url = url.trim();
         if (!url.regionMatches(true, 0, "https://", 0, 8)) {
             url = WecimaProvider.DEFAULT_BASE;
+        }
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        return url;
+    }
+
+    private static String mySeedUrl(final PluginPreferences preferences) {
+        String url = preferences.getString("myseed_url");
+        if (url == null) {
+            url = "";
+        }
+        url = url.trim();
+        if (!url.regionMatches(true, 0, "https://", 0, 8)) {
+            url = MySeedProvider.DEFAULT_BASE;
         }
         while (url.endsWith("/")) {
             url = url.substring(0, url.length() - 1);

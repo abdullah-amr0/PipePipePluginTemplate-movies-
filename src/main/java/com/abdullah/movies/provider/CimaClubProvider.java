@@ -112,7 +112,13 @@ public final class CimaClubProvider implements Provider {
         final String lower = query == null ? "" : query.toLowerCase(Locale.ROOT);
         if (!lower.contains("مدبلج") && !lower.contains("dubbed")) {
             try {
-                blocks.addAll(searchBlocks(downloader, query + " مدبلج"));
+                for (final Block block : searchBlocks(downloader, query + " مدبلج")) {
+                    // The site treats the extra word loosely and can return every dubbed
+                    // title, so keep only the dubbed copies of what was actually searched.
+                    if (block.title.contains("مدبلج") && matchesQuery(block.title, query)) {
+                        blocks.add(block);
+                    }
+                }
             } catch (final Exception ignored) {
                 // the normal results are still useful when the extra query fails
             }
@@ -150,6 +156,25 @@ public final class CimaClubProvider implements Provider {
         return parseBlocks(checked(Http.body(downloader,
                 baseUrl + "/?s=" + Urls.encode(query), headers(null)),
                 "صفحة البحث في CimaClub"));
+    }
+
+    /**
+     * True when the candidate title shares a meaningful word with the query. Used to drop the
+     * unrelated dubbed titles CimaClub adds when the query is suffixed with "مدبلج".
+     */
+    private static boolean matchesQuery(final String title, final String query) {
+        final String lowerTitle = title.toLowerCase(Locale.ROOT);
+        final String lowerQuery = query.toLowerCase(Locale.ROOT);
+        boolean shortToken = false;
+        for (final String token : lowerQuery.split("[\\s:.,!?()\\[\\]\\-]+")) {
+            if (token.length() >= 4 && lowerTitle.contains(token)) {
+                return true;
+            }
+            if (token.length() >= 2 && lowerTitle.contains(token)) {
+                shortToken = true;
+            }
+        }
+        return shortToken && lowerQuery.replaceAll("[\\s:.,!?()\\[\\]\\-]+", "").length() < 6;
     }
 
     private List<MediaItem> seriesItems(final Downloader downloader, final List<Block> blocks) {
@@ -299,9 +324,9 @@ public final class CimaClubProvider implements Provider {
         final List<String> ordered = new ArrayList<>(new LinkedHashSet<>(embeds));
         Collections.sort(ordered, (a, b) -> Boolean.compare(isMixdrop(b), isMixdrop(a)));
         final List<ResolvedStream> resolved = Resolvers.resolve(downloader, ordered, 8);
-        final Set<String> seenQualities = new LinkedHashSet<>();
+        final Set<String> seenUrls = new LinkedHashSet<>();
         for (final ResolvedStream stream : resolved) {
-            if (stream.url == null) {
+            if (stream.url == null || !seenUrls.add(stream.url)) {
                 continue;
             }
             if (Urls.pathOf(stream.url).toLowerCase(Locale.ROOT).contains(".m3u8")) {
@@ -310,12 +335,13 @@ public final class CimaClubProvider implements Provider {
                     details.manifestHeaders = stream.headers;
                 }
             } else {
+                // Keep every working server, not just one per resolution: two hosts can
+                // provide the same quality but only one of them may still be alive.
                 final String quality = Text.empty(stream.quality) ? "Auto" : stream.quality;
-                if (!seenQualities.add(quality)) {
-                    continue;
-                }
+                final String label = Text.empty(stream.server)
+                        ? quality : quality + " · " + stream.server;
                 final VideoStream videoStream = MediaDetails.video(
-                        "cc" + details.videoStreams.size(), stream.url, quality,
+                        "cc" + details.videoStreams.size(), stream.url, label,
                         stream.headers, stream.server);
                 if (videoStream != null) {
                     details.videoStreams.add(videoStream);

@@ -50,7 +50,16 @@ public final class Resolvers {
                 || host.contains("mixdrop")
                 || host.contains("mxdrop")
                 || host.contains("1xdrop")
-                || host.contains("updown"));
+                || host.contains("updown")
+                || host.contains("vidmoly")
+                || host.contains("voe")
+                || host.contains("filemoon")
+                || host.contains("byse")
+                || host.contains("vidara")
+                || host.contains("f75s")
+                || host.contains("streamtape")
+                || host.contains("uqload")
+                || host.contains("vidoza"));
     }
 
     /**
@@ -115,6 +124,25 @@ public final class Resolvers {
         }
         if (host.contains("updown")) {
             return updown(downloader, embed);
+        }
+        if (host.contains("streamtape")) {
+            return streamtape(downloader, embed);
+        }
+        if (host.contains("vidmoly")) {
+            return vidmoly(downloader, embed);
+        }
+        if (host.contains("voe")) {
+            return voe(downloader, embed);
+        }
+        if (host.contains("filemoon") || host.contains("byse")
+                || host.contains("vidara") || host.contains("f75s")) {
+            return filemoon(downloader, embed, "Filemoon");
+        }
+        if (host.contains("uqload")) {
+            return uqload(downloader, embed);
+        }
+        if (host.contains("vidoza")) {
+            return vidoza(downloader, embed);
         }
         return null;
     }
@@ -239,6 +267,182 @@ public final class Resolvers {
     }
 
     // ------------------------------------------------------------------
+    // Vidmoly / Voe / Filemoon / Streamtape / Uqload / Vidoza
+    // ------------------------------------------------------------------
+
+    private static ResolvedStream streamtape(final Downloader downloader, final String embedUrl)
+            throws Exception {
+        final Response response = Http.get(downloader, embedUrl, refererHeaders(embedUrl));
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("Streamtape is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, embedUrl);
+        final String robot = find(html, "id=\"robotlink\"[^>]*>(.*?)</");
+        String link = robot == null ? null : find(robot, "(//[^\"']*get_video[^\"']*)");
+        if (link == null) {
+            link = find(html, "(//[^\"']*get_video[^\"']*)");
+        }
+        if (link == null) {
+            link = find(html, "(https?://[^\"'\\s<>]+get_video[^\"'\\s<>]*)");
+        }
+        if (link == null) {
+            link = find(html, "(https?://[^\"'\\s<>]+\\.(?:mp4|m3u8)[^\"'\\s<>]*)");
+        }
+        if (link == null) {
+            throw new IllegalStateException("Streamtape file URL not found");
+        }
+        link = link.replace("&amp;", "&");
+        if (link.startsWith("//")) {
+            link = "https:" + link;
+        }
+        if (link.contains("get_video") && !link.contains("stream=")) {
+            link = link + "&stream=1";
+        }
+        return finish(link, html, "Streamtape", embedFinal);
+    }
+
+    private static ResolvedStream vidmoly(final Downloader downloader, final String embedUrl)
+            throws Exception {
+        final Response response = Http.get(downloader, embedUrl, refererHeaders(embedUrl));
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("Vidmoly is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, embedUrl);
+        final String decoded = unpackOrHtml(html);
+        String url = find(decoded, "sources\\s*:\\s*\\[\\s*\\{[^}]*file\\s*:\\s*[\"']([^\"']+)",
+                "file\\s*:\\s*[\"']([^\"']+\\.(?:m3u8|mp4)[^\"']*)",
+                "(https?://[^\"'\\s<>]+\\.m3u8[^\"'\\s<>]*)");
+        if (url == null) {
+            throw new IllegalStateException("Vidmoly file URL not found");
+        }
+        return finish(url, html, "Vidmoly", embedFinal);
+    }
+
+    private static ResolvedStream voe(final Downloader downloader, final String embedUrl)
+            throws Exception {
+        final Response response = Http.get(downloader, embedUrl, refererHeaders(embedUrl));
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("Voe is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, embedUrl);
+        final String decoded = unpackOrHtml(html);
+        String url = find(decoded,
+                "\"contentUrl\"\\s*:\\s*\"([^\"]+)\"",
+                "sources\\s*:\\s*\\[\\s*\\{[^}]*file\\s*:\\s*[\"']([^\"']+)",
+                "file\\s*:\\s*[\"']([^\"']+\\.(?:m3u8|mp4)[^\"']*)",
+                "(https?://[^\"'\\s<>]+\\.m3u8[^\"'\\s<>]*)");
+        if (url == null) {
+            throw new IllegalStateException("Voe file URL not found");
+        }
+        return finish(url, html, "Voe", embedFinal);
+    }
+
+    private static ResolvedStream filemoon(final Downloader downloader, final String embedUrl,
+                                           final String server) throws Exception {
+        final Response response = Http.get(downloader, embedUrl, refererHeaders(embedUrl));
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException(server + " is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, embedUrl);
+        final String decoded = unpackOrHtml(html);
+        String url = find(decoded,
+                "sources\\s*:\\s*\\[\\s*\\{[^}]*file\\s*:\\s*[\"']([^\"']+)",
+                "file\\s*:\\s*[\"']([^\"']+\\.(?:m3u8|mp4)[^\"']*)",
+                "(https?://[^\"'\\s<>]+\\.m3u8[^\"'\\s<>]*)");
+        if (url == null) {
+            throw new IllegalStateException(server + " file URL not found");
+        }
+        return finish(url, html, server, embedFinal);
+    }
+
+    private static ResolvedStream uqload(final Downloader downloader, final String embedUrl)
+            throws Exception {
+        final Response response = Http.get(downloader, embedUrl, refererHeaders(embedUrl));
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("Uqload is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, embedUrl);
+        final String decoded = unpackOrHtml(html);
+        String url = find(decoded,
+                "sources\\s*:\\s*\\[\\s*[\"']([^\"']+)",
+                "video_url\\s*:\\s*[\"']([^\"']+)",
+                "(https?://[^\"'\\s<>]+\\.mp4[^\"'\\s<>]*)");
+        if (url == null) {
+            throw new IllegalStateException("Uqload file URL not found");
+        }
+        return finish(url, html, "Uqload", embedFinal);
+    }
+
+    private static ResolvedStream vidoza(final Downloader downloader, final String embedUrl)
+            throws Exception {
+        final Response response = Http.get(downloader, embedUrl, refererHeaders(embedUrl));
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("Vidoza is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, embedUrl);
+        String url = find(html,
+                "sourcesCode\\s*:\\s*\\[\\s*\\{[^}]*src\\s*:\\s*[\"']([^\"']+)",
+                "src\\s*:\\s*[\"']([^\"']+\\.(?:mp4|m3u8)[^\"']*)");
+        if (url == null) {
+            throw new IllegalStateException("Vidoza file URL not found");
+        }
+        return finish(url, html, "Vidoza", embedFinal);
+    }
+
+    private static Map<String, String> refererHeaders(final String embedUrl) {
+        final Map<String, String> headers = new LinkedHashMap<>();
+        final String host = Urls.hostOf(embedUrl);
+        if (host != null) {
+            headers.put("Referer", "https://" + host + "/");
+        }
+        headers.put("User-Agent", Http.CHROME_UA);
+        return headers;
+    }
+
+    private static ResolvedStream finish(final String rawUrl, final String qualitySource,
+                                         final String server, final String embedFinal) {
+        final String url = Urls.https(rawUrl);
+        if (url == null) {
+            return null;
+        }
+        final Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Referer", Http.origin(embedFinal) + "/");
+        headers.put("User-Agent", Http.CHROME_UA);
+        return new ResolvedStream(url, qualityOf(qualitySource), server, headers);
+    }
+
+    private static String unpackOrHtml(final String html) {
+        final String unpacked = JsUnpacker.unpack(html);
+        return unpacked == null ? html : unpacked;
+    }
+
+    private static String find(final String value, final String... patterns) {
+        if (value == null) {
+            return null;
+        }
+        for (final String pattern : patterns) {
+            final Matcher matcher = Pattern.compile(pattern,
+                    Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(value);
+            if (matcher.find()) {
+                String found = matcher.group(1);
+                if (found != null) {
+                    found = found.trim().replace("\\/", "/");
+                    if (!found.isEmpty()) {
+                        return found;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------
 
     private static boolean looksBlocked(final String html) {
         if (html == null) {
@@ -260,6 +464,7 @@ public final class Resolvers {
     public static Set<String> hosts() {
         return Collections.unmodifiableSet(new LinkedHashSet<>(java.util.Arrays.asList(
                 "doodstream", "my3cloud", "playmogo", "luluvdo", "audinifer", "hgcloud",
-                "mixdrop", "mxdrop", "1xdrop", "updown")));
+                "mixdrop", "mxdrop", "1xdrop", "updown", "vidmoly", "voe", "filemoon",
+                "byse", "vidara", "f75s", "streamtape", "uqload", "vidoza")));
     }
 }
