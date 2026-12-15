@@ -9,11 +9,18 @@ sources behind a single search screen:
 | `netflix` | Netflix catalogue | NetMirror |
 | `primevideo` | Prime Video catalogue | NetMirror |
 | `hotstar` | Hotstar / Disney+ catalogue | NetMirror |
-| `cimaclub` | Arabic movies and series | CimaClub |
+| `cimaclub` | Arabic movies and series (subbed and dubbed) | CimaClub |
+| `wecima` | Arabic movies and series (subbed and dubbed) | Wecima |
+| `myseed` | Arabic movies and series (subbed and dubbed) | MySeed (ArabSeed) |
 
 Movies open as normal videos. Series are exposed as playlists whose items are
 the episodes of every season. Each result is labelled with its source, so the
 same title found on several sources shows up once per source.
+
+Every playable source is listed with its own label, and all qualities that the
+source offers are included. The NetMirror sources additionally expose every
+available audio language as a selectable audio track (Arabic is marked as
+default when present) plus the available subtitle tracks.
 
 Each source has its own on/off switch in the plugin settings; the base URLs of
 the Worker and CimaClub can also be changed there.
