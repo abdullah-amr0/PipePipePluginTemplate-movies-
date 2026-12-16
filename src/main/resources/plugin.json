@@ -1,13 +1,13 @@
 {
   "pluginId": "com.abdullah.movies",
   "name": "MoviesHub",
-  "versionCode": 11,
-  "versionName": "1.3.0",
+  "versionCode": 12,
+  "versionName": "1.4.0",
   "apiVersion": "1.1",
   "author": "Abdullah",
   "entryClass": "com.abdullah.movies.MoviesPlugin",
   "issueUrl": "https://github.com/abdullah-amr0",
-  "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
+  "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
   "icon": "icon.png",
   "settings": [
     {
@@ -60,6 +60,48 @@
       "default": true
     },
     {
+      "key": "source_movizland",
+      "type": "boolean",
+      "title": "MovizLand (عربي)",
+      "summary": "أفلام ومسلسلات من MovizLand مع سيرفرات 1vid وMP4Plus وAnaFast وVidoba وVidSpeed وVoe.",
+      "default": true
+    },
+    {
+      "key": "source_fushaar",
+      "type": "boolean",
+      "title": "Fushaar (عربي)",
+      "summary": "أفلام ومسلسلات من فشار فيديو مع سيرفرات MP4Plus وAnaFast وVidoba وVidSpeed.",
+      "default": true
+    },
+    {
+      "key": "source_cima4u",
+      "type": "boolean",
+      "title": "Cima4U (عربي)",
+      "summary": "أفلام ومسلسلات من سيما فور يو مع سيرفرات Doodstream وMixdrop.",
+      "default": true
+    },
+    {
+      "key": "source_topcinema",
+      "type": "boolean",
+      "title": "TopCinema (عربي)",
+      "summary": "أفلام ومسلسلات من TopCinema مع كل السيرفرات المتاحة (VideoTube وOkStream وUpDown وDoodstream وغيرها).",
+      "default": true
+    },
+    {
+      "key": "source_tuktuk",
+      "type": "boolean",
+      "title": "TukTukCinema (عربي)",
+      "summary": "أفلام ومسلسلات من توك توك سينما مع سيرفرات StreamRuby وEarnVids وVidara وDoodstream وMixdrop.",
+      "default": true
+    },
+    {
+      "key": "source_akwam",
+      "type": "boolean",
+      "title": "Akwam (عربي)",
+      "summary": "أفلام ومسلسلات وأنمي من اكوام مع كل سيرفرات المشاهدة.",
+      "default": true
+    },
+    {
       "key": "base_url",
       "type": "string",
       "title": "رابط MoviesHub",
@@ -86,6 +128,48 @@
       "title": "رابط MySeed",
       "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق MySeed. يجب أن يبدأ بـ https://",
       "default": "https://myseed.sbs"
+    },
+    {
+      "key": "movizland_url",
+      "type": "string",
+      "title": "رابط MovizLand",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق MovizLand. يجب أن يبدأ بـ https://",
+      "default": "https://movizland.tv"
+    },
+    {
+      "key": "fushaar_url",
+      "type": "string",
+      "title": "رابط Fushaar",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق Fushaar. يجب أن يبدأ بـ https://",
+      "default": "https://fushar.online"
+    },
+    {
+      "key": "cima4u_url",
+      "type": "string",
+      "title": "رابط Cima4U",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق Cima4U. يجب أن يبدأ بـ https://",
+      "default": "https://cimafu.live"
+    },
+    {
+      "key": "topcinema_url",
+      "type": "string",
+      "title": "رابط TopCinema",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق TopCinema. يجب أن يبدأ بـ https://",
+      "default": "https://topcineema.com"
+    },
+    {
+      "key": "tuktuk_url",
+      "type": "string",
+      "title": "رابط TukTukCinema",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق TukTukCinema. يجب أن يبدأ بـ https://",
+      "default": "https://www.tuktukcinemas.com"
+    },
+    {
+      "key": "akwam_url",
+      "type": "string",
+      "title": "رابط Akwam",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق Akwam. يجب أن يبدأ بـ https://",
+      "default": "https://akwams.my"
     }
   ]
 }

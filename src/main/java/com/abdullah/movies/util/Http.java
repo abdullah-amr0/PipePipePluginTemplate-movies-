@@ -22,6 +22,8 @@ public final class Http {
                                final Map<String, String> headers) throws Exception {
         final Request.Builder builder = Request.newBuilder().get(url);
         builder.setHeader("User-Agent", CHROME_UA);
+        builder.setHeader("Accept", "*/*");
+        builder.setHeader("Accept-Language", "ar,en;q=0.8");
         if (headers != null) {
             for (final Map.Entry<String, String> header : headers.entrySet()) {
                 if (header.getKey() != null && header.getValue() != null) {
@@ -62,6 +64,8 @@ public final class Http {
         final Request.Builder builder = Request.newBuilder()
                 .post(url, body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         builder.setHeader("User-Agent", CHROME_UA);
+        builder.setHeader("Accept", "*/*");
+        builder.setHeader("Accept-Language", "ar,en;q=0.8");
         builder.setHeader("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
         if (headers != null) {
             for (final Map.Entry<String, String> header : headers.entrySet()) {

@@ -12,6 +12,12 @@ sources behind a single search screen:
 | `cimaclub` | Arabic movies and series (subbed and dubbed) | CimaClub |
 | `wecima` | Arabic movies and series (subbed and dubbed) | Wecima |
 | `myseed` | Arabic movies and series (subbed and dubbed) | MySeed (ArabSeed) |
+| `movizland` | Arabic movies and series | MovizLand |
+| `fushaar` | Arabic movies and series | Fushaar |
+| `cima4u` | Arabic movies and series | Cima4U |
+| `topcinema` | Arabic movies and series | TopCinema |
+| `tuktuk` | Arabic movies and series | TukTukCinema |
+| `akwam` | Arabic movies, series and anime | Akwam |
 
 Movies open as normal videos. Series are exposed as playlists whose items are
 the episodes of every season. Each result is labelled with its source, so the
@@ -23,7 +29,14 @@ available audio language as a selectable audio track (Arabic is marked as
 default when present) plus the available subtitle tracks.
 
 Each source has its own on/off switch in the plugin settings; the base URLs of
-the Worker and CimaClub can also be changed there.
+the Worker, the WordPress sources and CimaClub can also be changed there.
+
+The WordPress sources (MovizLand, Fushaar, Cima4U, TopCinema, TukTuk and Akwam)
+use the site's WordPress REST search and each site's watch servers. Their
+embeds are resolved in the plugin: the 1vid/MP4Plus/AnaFast/Vidoba/VidSpeed/
+VideoTube/OkStream/StreamRuby/EarnVids family (direct MP4s, packed players and
+HLS masters), Doodstream aliases, UpDown, Mixdrop, Voe, Streamtape, Vidmoly
+and plain HLS masters with every variant listed as its own quality.
 
 ## Installing
 

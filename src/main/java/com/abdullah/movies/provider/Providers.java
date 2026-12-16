@@ -17,9 +17,16 @@ public final class Providers {
     public static final String CIMACLUB = "cimaclub";
     public static final String WECIMA = "wecima";
     public static final String MYSEED = "myseed";
+    public static final String MOVIZLAND = "movizland";
+    public static final String FUSHAAR = "fushaar";
+    public static final String CIMA4U = "cima4u";
+    public static final String TOPCINEMA = "topcinema";
+    public static final String TUKTUK = "tuktuk";
+    public static final String AKWAM = "akwam";
 
     public static final List<String> ALL = Collections.unmodifiableList(Arrays.asList(
-            MOVIESHUB, NETFLIX, PRIME_VIDEO, HOTSTAR, CIMACLUB, WECIMA, MYSEED));
+            MOVIESHUB, NETFLIX, PRIME_VIDEO, HOTSTAR, CIMACLUB, WECIMA, MYSEED,
+            MOVIZLAND, FUSHAAR, CIMA4U, TOPCINEMA, TUKTUK, AKWAM));
 
     private Providers() {
     }
@@ -28,7 +35,13 @@ public final class Providers {
                                         final String workerBaseUrl,
                                         final String cimaClubUrl,
                                         final String wecimaUrl,
-                                        final String mySeedUrl) {
+                                        final String mySeedUrl,
+                                        final String movizLandUrl,
+                                        final String fushaarUrl,
+                                        final String cima4uUrl,
+                                        final String topCinemaUrl,
+                                        final String tukTukUrl,
+                                        final String akwamUrl) {
         // Plugin API 1.1 only offers string/boolean settings, so every source is a switch.
         // The manifest defaults all of them to true; the null check keeps a host without
         // preferences (tests, a fresh install) fully enabled.
@@ -53,6 +66,24 @@ public final class Providers {
         }
         if (enabled(preferences, "source_myseed")) {
             providers.add(new MySeedProvider(mySeedUrl));
+        }
+        if (enabled(preferences, "source_movizland")) {
+            providers.add(new MovizLandProvider(movizLandUrl));
+        }
+        if (enabled(preferences, "source_fushaar")) {
+            providers.add(new FushaarProvider(fushaarUrl));
+        }
+        if (enabled(preferences, "source_cima4u")) {
+            providers.add(new Cima4UProvider(cima4uUrl));
+        }
+        if (enabled(preferences, "source_topcinema")) {
+            providers.add(new TopCinemaProvider(topCinemaUrl));
+        }
+        if (enabled(preferences, "source_tuktuk")) {
+            providers.add(new TukTukProvider(tukTukUrl));
+        }
+        if (enabled(preferences, "source_akwam")) {
+            providers.add(new AkwamProvider(akwamUrl));
         }
         return Collections.unmodifiableList(providers);
     }

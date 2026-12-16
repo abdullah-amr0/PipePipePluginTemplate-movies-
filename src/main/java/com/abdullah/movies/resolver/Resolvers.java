@@ -59,7 +59,19 @@ public final class Resolvers {
                 || host.contains("f75s")
                 || host.contains("streamtape")
                 || host.contains("uqload")
-                || host.contains("vidoza"));
+                || host.contains("vidoza")
+                || host.contains("1vid")
+                || host.contains("mp4plus")
+                || host.contains("anafast")
+                || host.contains("vidoba")
+                || host.contains("vidspeed")
+                || host.contains("vidtube")
+                || host.contains("okstream")
+                || host.contains("streamruby")
+                || host.contains("earnvids")
+                || host.contains("lolololu")
+                || host.contains("lulustream")
+                || host.contains("d0o0d"));
     }
 
     /**
@@ -70,12 +82,23 @@ public final class Resolvers {
     public static List<ResolvedStream> resolve(final Downloader downloader,
                                                final List<String> embedUrls,
                                                final int max) {
+        return resolve(downloader, embedUrls, max, null);
+    }
+
+    /**
+     * @param pageReferer page that embedded the host; several players (down.vidtube.one)
+     *                    reject requests with any other Referer
+     */
+    public static List<ResolvedStream> resolve(final Downloader downloader,
+                                               final List<String> embedUrls,
+                                               final int max,
+                                               final String pageReferer) {
         final List<String> unique = new ArrayList<>(new LinkedHashSet<>(embedUrls));
         final int count = Math.min(unique.size(), Math.max(1, max));
         final List<Callable<ResolvedStream>> tasks = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             final String embed = unique.get(i);
-            tasks.add(() -> resolveOne(downloader, embed));
+            tasks.add(() -> resolveOne(downloader, embed, pageReferer));
         }
 
         final List<ResolvedStream> streams = new ArrayList<>();
@@ -107,7 +130,8 @@ public final class Resolvers {
         return streams;
     }
 
-    private static ResolvedStream resolveOne(final Downloader downloader, final String embed)
+    private static ResolvedStream resolveOne(final Downloader downloader, final String embed,
+                                             final String pageReferer)
             throws Exception {
         final String host = Urls.hostOf(embed);
         if (host == null) {
@@ -119,8 +143,16 @@ public final class Resolvers {
         }
         if (host.contains("dood") || host.contains("my3cloud")
                 || host.contains("playmogo") || host.contains("luluvdo")
+                || host.contains("lulustream") || host.contains("d0o0d")
                 || host.contains("audinifer") || host.contains("hgcloud")) {
             return doodstream(downloader, embed);
+        }
+        if (host.contains("1vid") || host.contains("mp4plus")
+                || host.contains("anafast") || host.contains("vidoba")
+                || host.contains("vidspeed") || host.contains("vidtube")
+                || host.contains("okstream") || host.contains("streamruby")
+                || host.contains("earnvids") || host.contains("lolololu")) {
+            return onevid(downloader, embed, pageReferer);
         }
         if (host.contains("updown")) {
             return updown(downloader, embed);
@@ -191,6 +223,166 @@ public final class Resolvers {
         streamHeaders.put("User-Agent", Http.CHROME_UA);
         return new ResolvedStream(Urls.https(url), qualityOf(html), "Doodstream",
                 streamHeaders);
+    }
+
+    // ------------------------------------------------------------------
+    // 1vid family / StreamRuby / EarnVids
+    // ------------------------------------------------------------------
+
+    /**
+     * The Arabic scene uses one player script across many domains: 1vid, MP4Plus, AnaFast,
+     * Vidoba, VidSpeed, VideoTube, OkStream, StreamRuby and EarnVids. Some return a direct
+     * {@code sources} array, others a packed one. Both are handled here.
+     */
+    private static ResolvedStream onevid(final Downloader downloader, final String embedUrl,
+                                         final String pageReferer) throws Exception {
+        final Map<String, String> headers = new LinkedHashMap<>();
+        final String pageOrigin = pageReferer == null ? "" : Http.origin(pageReferer);
+        final String embedOrigin = Http.origin(embedUrl);
+        final String referer = pageOrigin.isEmpty() ? embedOrigin + "/" : pageOrigin + "/";
+        headers.put("Referer", referer);
+        headers.put("Accept-Language", "ar,en;q=0.8");
+        headers.put("User-Agent", Http.CHROME_UA);
+
+        Response response = fetchWithReferer(downloader, embedUrl, headers);
+        String usedUrl = embedUrl;
+        if (!isPlayerResponse(response)) {
+            final String mirror = mirrorUrl(embedUrl);
+            if (mirror != null) {
+                final Response retry = fetchWithReferer(downloader, mirror, headers);
+                if (isPlayerResponse(retry)) {
+                    response = retry;
+                    usedUrl = mirror;
+                }
+            }
+        }
+        if (response.responseCode() < 200 || response.responseCode() >= 300) {
+            throw new IllegalStateException("Host rejected the request ("
+                    + response.responseCode() + ")");
+        }
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("Host is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, usedUrl);
+        final String decoded = unpackOrHtml(html);
+
+        String url = find(decoded,
+                "file\\s*:\\s*[\"']([^\"']+\\.m3u8[^\"']*)[\"']",
+                "(https?://[^\"'\\s<>]+\\.m3u8[^\"'\\s<>]*)");
+
+        String quality = "";
+        if (url == null) {
+            final Matcher sources = Pattern.compile(
+                    "file\\s*:\\s*[\"']([^\"']+\\.mp4[^\"']*)[\"']"
+                            + "(?:\\s*,\\s*label\\s*:\\s*[\"']([^\"']*)[\"'])?",
+                    Pattern.DOTALL | Pattern.CASE_INSENSITIVE).matcher(decoded);
+            int best = -1;
+            while (sources.find()) {
+                final String candidate = sources.group(1);
+                final String label = sources.group(2) == null ? "" : sources.group(2);
+                final int height = Text.height(label);
+                if (height > best) {
+                    best = height;
+                    url = candidate;
+                    quality = label;
+                }
+            }
+        }
+        if (url == null) {
+            url = find(decoded, "(https?://[^\"'\\s<>]+\\.mp4[^\"'\\s<>]*)");
+        }
+        if (url == null) {
+            throw new IllegalStateException("Player file URL not found");
+        }
+        url = url.replace("\\/", "/");
+
+        final String host = Urls.hostOf(usedUrl);
+        final Map<String, String> streamHeaders = new LinkedHashMap<>();
+        streamHeaders.put("Referer", pageOrigin.isEmpty()
+                ? Http.origin(embedFinal) + "/" : pageOrigin + "/");
+        streamHeaders.put("User-Agent", Http.CHROME_UA);
+        if (Text.empty(quality)) {
+            quality = qualityOf(html);
+        }
+        if (Text.empty(quality)) {
+            quality = "Auto";
+        }
+        return new ResolvedStream(Urls.https(url), quality, serverName(host), streamHeaders);
+    }
+
+    /** Some of these hosts only accept an empty Referer, others only the site's. */
+    private static Response fetchWithReferer(final Downloader downloader, final String url,
+                                             final Map<String, String> headers)
+            throws Exception {
+        Response response = Http.get(downloader, url, headers);
+        final int code = response.responseCode();
+        if (code == 401 || code == 403 || code == 429) {
+            final Map<String, String> retryHeaders = new LinkedHashMap<>(headers);
+            retryHeaders.remove("Referer");
+            response = Http.get(downloader, url, retryHeaders);
+        }
+        return response;
+    }
+
+    private static boolean isPlayerResponse(final Response response) {
+        if (response == null || response.responseCode() < 200
+                || response.responseCode() >= 300) {
+            return false;
+        }
+        final String body = response.responseBody();
+        if (body == null) {
+            return false;
+        }
+        return body.contains(".m3u8") || body.contains("jwplayer")
+                || body.contains("file:") || body.contains("sources")
+                || body.contains("eval(function(p,a,c,k,e,d)");
+    }
+
+    /** Domains that are dead mirrors of the same player script. */
+    private static String mirrorUrl(final String embedUrl) {
+        final String host = Urls.hostOf(embedUrl);
+        if (host == null) {
+            return null;
+        }
+        if (host.contains("anafast") && !host.contains("anafast.space")) {
+            return embedUrl.replaceFirst("//[^/]+", "//anafast.space");
+        }
+        return null;
+    }
+
+    private static String serverName(final String host) {
+        if (host == null) {
+            return "Player";
+        }
+        if (host.contains("streamruby")) {
+            return "StreamRuby";
+        }
+        if (host.contains("earnvids") || host.contains("lolololu")) {
+            return "EarnVids";
+        }
+        if (host.contains("1vid")) {
+            return "1Vid";
+        }
+        if (host.contains("mp4plus")) {
+            return "MP4Plus";
+        }
+        if (host.contains("anafast")) {
+            return "AnaFast";
+        }
+        if (host.contains("vidoba")) {
+            return "Vidoba";
+        }
+        if (host.contains("vidspeed")) {
+            return "VidSpeed";
+        }
+        if (host.contains("vidtube")) {
+            return "VideoTube";
+        }
+        if (host.contains("okstream")) {
+            return "OkStream";
+        }
+        return host;
     }
 
     // ------------------------------------------------------------------
@@ -465,6 +657,8 @@ public final class Resolvers {
         return Collections.unmodifiableSet(new LinkedHashSet<>(java.util.Arrays.asList(
                 "doodstream", "my3cloud", "playmogo", "luluvdo", "audinifer", "hgcloud",
                 "mixdrop", "mxdrop", "1xdrop", "updown", "vidmoly", "voe", "filemoon",
-                "byse", "vidara", "f75s", "streamtape", "uqload", "vidoza")));
+                "byse", "vidara", "f75s", "streamtape", "uqload", "vidoza",
+                "1vid", "mp4plus", "anafast", "vidoba", "vidspeed", "vidtube",
+                "okstream", "streamruby", "earnvids", "lulustream", "d0o0d")));
     }
 }

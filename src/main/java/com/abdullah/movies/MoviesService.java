@@ -3,10 +3,16 @@ package com.abdullah.movies;
 import static java.util.Collections.singletonList;
 import static org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCapability.VIDEO;
 
+import com.abdullah.movies.provider.AkwamProvider;
+import com.abdullah.movies.provider.Cima4UProvider;
 import com.abdullah.movies.provider.CimaClubProvider;
+import com.abdullah.movies.provider.FushaarProvider;
+import com.abdullah.movies.provider.MovizLandProvider;
 import com.abdullah.movies.provider.MySeedProvider;
 import com.abdullah.movies.provider.Provider;
 import com.abdullah.movies.provider.Providers;
+import com.abdullah.movies.provider.TopCinemaProvider;
+import com.abdullah.movies.provider.TukTukProvider;
 import com.abdullah.movies.provider.WecimaProvider;
 
 import org.schabi.newpipe.extractor.StreamingService;
@@ -46,7 +52,13 @@ public class MoviesService extends StreamingService {
         this.preferences = preferences;
         this.providers = Collections.unmodifiableList(Providers.create(preferences,
                 baseUrl(preferences), cimaClubUrl(preferences), wecimaUrl(preferences),
-                mySeedUrl(preferences)));
+                mySeedUrl(preferences), settingUrl(preferences, "movizland_url",
+                        MovizLandProvider.DEFAULT_BASE),
+                settingUrl(preferences, "fushaar_url", FushaarProvider.DEFAULT_BASE),
+                settingUrl(preferences, "cima4u_url", Cima4UProvider.DEFAULT_BASE),
+                settingUrl(preferences, "topcinema_url", TopCinemaProvider.DEFAULT_BASE),
+                settingUrl(preferences, "tuktuk_url", TukTukProvider.DEFAULT_BASE),
+                settingUrl(preferences, "akwam_url", AkwamProvider.DEFAULT_BASE)));
     }
 
     @Override
@@ -202,6 +214,23 @@ public class MoviesService extends StreamingService {
         url = url.trim();
         if (!url.regionMatches(true, 0, "https://", 0, 8)) {
             url = MySeedProvider.DEFAULT_BASE;
+        }
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        return url;
+    }
+
+    /** Reads one of the new site URLs, falling back to the provider's known domain. */
+    private static String settingUrl(final PluginPreferences preferences, final String key,
+                                     final String fallback) {
+        String url = preferences.getString(key);
+        if (url == null) {
+            url = "";
+        }
+        url = url.trim();
+        if (!url.regionMatches(true, 0, "https://", 0, 8)) {
+            url = fallback;
         }
         while (url.endsWith("/")) {
             url = url.substring(0, url.length() - 1);
