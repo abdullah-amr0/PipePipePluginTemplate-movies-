@@ -7,6 +7,7 @@ import com.abdullah.movies.model.SeriesDetails;
 import com.abdullah.movies.resolver.ResolvedStream;
 import com.abdullah.movies.resolver.Resolvers;
 import com.abdullah.movies.util.Http;
+import com.abdullah.movies.util.Parallel;
 import com.abdullah.movies.util.Text;
 import com.abdullah.movies.util.Urls;
 import com.abdullah.movies.util.Wp;
@@ -140,21 +141,27 @@ public final class MySeedProvider implements Provider {
 
     @Override
     public List<MediaItem> search(final Downloader downloader, final String query) throws Exception {
-        final List<Block> blocks = new ArrayList<>(
-                parseBlocks(searchHtml(downloader, query)));
-        // Dubbed releases are separate pages on MySeed. Search for them as well so an
-        // Arabic viewer does not silently get only the subtitled version.
+        // Dubbed releases are separate pages on MySeed. Search for them at the same time
+        // as the normal query so an Arabic viewer does not silently get only the subtitled
+        // version and the extra request does not double the latency.
         final String lower = query == null ? "" : query.toLowerCase(Locale.ROOT);
-        if (!lower.contains("مدبلج") && !lower.contains("dubbed")) {
-            try {
-                for (final Block block : parseBlocks(searchHtml(downloader, query + " مدبلج"))) {
-                    if (block.title.contains("مدبلج") && matchesQuery(block.title, query)) {
-                        blocks.add(block);
-                    }
+        final boolean wantDubbed = !lower.contains("مدبلج") && !lower.contains("dubbed");
+        final Future<List<Block>> baseFuture = Parallel.submit(
+                () -> parseBlocks(searchHtml(downloader, query)));
+        final Future<List<Block>> dubbedFuture = wantDubbed ? Parallel.submit(() -> {
+            final List<Block> extra = new ArrayList<>();
+            for (final Block block : parseBlocks(searchHtml(downloader, query + " مدبلج"))) {
+                if (block.title.contains("مدبلج") && matchesQuery(block.title, query)) {
+                    extra.add(block);
                 }
-            } catch (final Exception ignored) {
-                // the normal results are still useful when the extra query fails
             }
+            return extra;
+        }) : null;
+        final List<Block> blocks = new ArrayList<>(
+                Parallel.get(baseFuture, 25000, Collections.<Block>emptyList()));
+        if (dubbedFuture != null) {
+            blocks.addAll(Parallel.getQuietly(dubbedFuture, 25000,
+                    Collections.<Block>emptyList()));
         }
         if (blocks.isEmpty()) {
             return Collections.emptyList();

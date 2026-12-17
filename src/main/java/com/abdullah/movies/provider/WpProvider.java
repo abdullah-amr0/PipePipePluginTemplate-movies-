@@ -8,6 +8,7 @@ import com.abdullah.movies.resolver.ResolvedStream;
 import com.abdullah.movies.resolver.Resolvers;
 import com.abdullah.movies.util.Html;
 import com.abdullah.movies.util.Http;
+import com.abdullah.movies.util.Parallel;
 import com.abdullah.movies.util.Text;
 import com.abdullah.movies.util.Urls;
 import com.abdullah.movies.util.Wp;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -122,20 +124,26 @@ public abstract class WpProvider implements Provider {
         if (query.isEmpty()) {
             return Collections.emptyList();
         }
-        final List<Wp.Post> posts = new ArrayList<>(
-                Wp.searchAll(downloader, baseUrl, query, 100, 2));
         final String lower = query.toLowerCase(Locale.ROOT);
-        if (!lower.contains("مدبلج") && !lower.contains("dubbed")) {
-            try {
-                for (final Wp.Post post : Wp.searchAll(downloader, baseUrl,
-                        query + " مدبلج", 30, 1)) {
-                    if (Wp.dubbed(post.title) && Wp.matches(query, post.title)) {
-                        posts.add(post);
-                    }
+        final boolean wantDubbed = !lower.contains("مدبلج") && !lower.contains("dubbed");
+        // Run the plain and dubbed searches at the same time; serially they doubled the
+        // latency of every WordPress provider.
+        final Future<List<Wp.Post>> baseFuture = Parallel.submit(
+                () -> Wp.searchAll(downloader, baseUrl, query, 100, 2));
+        final Future<List<Wp.Post>> dubbedFuture = wantDubbed ? Parallel.submit(() -> {
+            final List<Wp.Post> extra = new ArrayList<>();
+            for (final Wp.Post post : Wp.searchAll(downloader, baseUrl,
+                    query + " مدبلج", 30, 1)) {
+                if (Wp.dubbed(post.title) && Wp.matches(query, post.title)) {
+                    extra.add(post);
                 }
-            } catch (final Exception ignored) {
-                // subtitled results alone are still useful
             }
+            return extra;
+        }) : null;
+        final List<Wp.Post> posts = new ArrayList<>(
+                Parallel.getQuietly(baseFuture, 25000, Collections.emptyList()));
+        if (dubbedFuture != null) {
+            posts.addAll(Parallel.getQuietly(dubbedFuture, 25000, Collections.emptyList()));
         }
 
         final List<MediaItem> items = new ArrayList<>();
@@ -218,37 +226,45 @@ public abstract class WpProvider implements Provider {
         final Set<String> seen = new LinkedHashSet<>();
         final List<Wp.Post> posts = new ArrayList<>();
         final Set<String> seenLinks = new LinkedHashSet<>();
-        for (final Wp.Post post : Wp.searchAll(downloader, baseUrl, hint, 100, 2)) {
+        final boolean searchDubbed = dubbed || !Wp.dubbed(hint);
+        final String searchHint = hint;
+        // Fetch the episode index and the series page concurrently with both searches.
+        final Future<List<Wp.Post>> baseFuture = Parallel.submit(
+                () -> Wp.searchAll(downloader, baseUrl, searchHint, 100, 2));
+        final Future<List<Wp.Post>> dubbedFuture = searchDubbed ? Parallel.submit(
+                () -> Wp.searchAll(downloader, baseUrl, searchHint + " مدبلج", 100, 2)) : null;
+        final Future<String> pageFuture = seriesId != null && !seriesId.isEmpty()
+                ? Parallel.submit(() -> Http.body(downloader, seriesId,
+                Wp.headers(baseUrl + "/"))) : null;
+        for (final Wp.Post post : Parallel.getQuietly(baseFuture, 25000,
+                Collections.emptyList())) {
             if (seenLinks.add(post.link)) {
                 posts.add(post);
             }
         }
-        // Some sites store the dub marker on the episode pages only, so search with the
-        // suffix too when the selected item is a dubbed release.
-        if (dubbed || !Wp.dubbed(hint)) {
-            try {
-                for (final Wp.Post post : Wp.searchAll(downloader, baseUrl,
-                        hint + " مدبلج", 100, 2)) {
-                    if (seenLinks.add(post.link)) {
-                        posts.add(post);
-                    }
+        if (dubbedFuture != null) {
+            // Some sites store the dub marker on the episode pages only, so search with the
+            // suffix too when the selected item is a dubbed release.
+            for (final Wp.Post post : Parallel.getQuietly(dubbedFuture, 25000,
+                    Collections.emptyList())) {
+                if (seenLinks.add(post.link)) {
+                    posts.add(post);
                 }
-            } catch (final Exception ignored) {
-                // the base search already returned what the site indexes
             }
         }
-        if (seriesId != null && !seriesId.isEmpty()) {
-            try {
-                final String page = Http.body(downloader, seriesId,
-                        Wp.headers(baseUrl + "/"));
-                details.poster = Wp.ogImage(page);
-                details.description = Wp.description(page);
-                final String heading = Wp.h1(page);
-                if (!heading.isEmpty() && details.title.length() < 4) {
-                    details.title = Wp.showTitle(heading);
+        if (pageFuture != null) {
+            final String page = Parallel.getQuietly(pageFuture, 8000, null);
+            if (page != null) {
+                try {
+                    details.poster = Wp.ogImage(page);
+                    details.description = Wp.description(page);
+                    final String heading = Wp.h1(page);
+                    if (!heading.isEmpty() && details.title.length() < 4) {
+                        details.title = Wp.showTitle(heading);
+                    }
+                } catch (final Exception ignored) {
+                    // the episode list below is more important than extra metadata
                 }
-            } catch (final Exception ignored) {
-                // the episode list below is more important than extra metadata
             }
         }
 
@@ -433,13 +449,14 @@ public abstract class WpProvider implements Provider {
         final List<String> unique = new ArrayList<>(new LinkedHashSet<>(embeds));
         if (!unique.isEmpty()) {
             final String referer = Http.origin(pageUrl) + "/";
+            final List<ResolvedStream> hlsStreams = new ArrayList<>();
             for (final ResolvedStream stream : Resolvers.resolve(downloader, unique, 8,
                     referer)) {
                 if (stream == null || stream.url == null) {
                     continue;
                 }
                 if (isHls(stream.url)) {
-                    addHls(downloader, stream.url, stream.headers, stream.server, details);
+                    hlsStreams.add(stream);
                 } else {
                     final String quality = Text.empty(stream.quality)
                             ? "Auto" : stream.quality;
@@ -453,6 +470,12 @@ public abstract class WpProvider implements Provider {
                     }
                 }
             }
+            if (hlsStreams.size() == 1) {
+                final ResolvedStream stream = hlsStreams.get(0);
+                addHls(downloader, stream.url, stream.headers, stream.server, details);
+            } else if (hlsStreams.size() > 1) {
+                exposeHlsInParallel(downloader, hlsStreams, details);
+            }
         }
         if (details.videoStreams.isEmpty() && Text.empty(details.hlsUrl)) {
             throw new IllegalStateException("لم تُرجع سيرفرات " + displayName()
@@ -463,6 +486,37 @@ public abstract class WpProvider implements Provider {
 
     private static boolean isHls(final String url) {
         return HlsExposure.looksLikeHls(url);
+    }
+
+    /** Fetches every HLS master at the same time, then merges the results in order. */
+    private static void exposeHlsInParallel(final Downloader downloader,
+                                            final List<ResolvedStream> streams,
+                                            final MediaDetails details) {
+        final List<Future<MediaDetails>> futures = new ArrayList<>();
+        for (final ResolvedStream stream : streams) {
+            futures.add(Parallel.submit(() -> {
+                final MediaDetails part = new MediaDetails();
+                if (!HlsExposure.expose(downloader, stream.url, stream.headers,
+                        stream.server, part)) {
+                    part.videoStreams.clear();
+                }
+                return part;
+            }));
+        }
+        for (int i = 0; i < streams.size(); i++) {
+            final ResolvedStream stream = streams.get(i);
+            final MediaDetails part = Parallel.getQuietly(futures.get(i), 12000, null);
+            if (part == null || part.videoStreams.isEmpty()) {
+                if (Text.empty(details.hlsUrl)) {
+                    details.hlsUrl = stream.url;
+                    details.manifestHeaders = stream.headers;
+                }
+                continue;
+            }
+            details.videoStreams.addAll(part.videoStreams);
+            details.audioStreams.addAll(part.audioStreams);
+            details.subtitles.addAll(part.subtitles);
+        }
     }
 
     /** Splits an HLS master into selectable qualities, audio tracks and subtitles. */

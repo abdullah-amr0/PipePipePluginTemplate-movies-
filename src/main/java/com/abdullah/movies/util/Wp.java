@@ -129,7 +129,10 @@ public final class Wp {
                                         final String query, final int page,
                                         final int perPage) throws Exception {
         final String url = base + "/wp-json/wp/v2/posts?search=" + Urls.encode(query)
-                + "&per_page=" + perPage + "&page=" + page + "&_embed";
+                // Embedding only the featured media is several times faster than a full
+                // _embed (which also serializes terms, authors and replies) while still
+                // giving every result its poster.
+                + "&per_page=" + perPage + "&page=" + page + "&_embed=wp:featuredmedia";
         final String body = Http.body(downloader, url, headers(base + "/"));
         return parsePosts(body);
     }

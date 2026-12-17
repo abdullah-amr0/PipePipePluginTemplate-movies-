@@ -3,6 +3,7 @@ package com.abdullah.movies;
 import com.abdullah.movies.model.EpisodeRef;
 import com.abdullah.movies.model.SeriesDetails;
 import com.abdullah.movies.provider.Provider;
+import com.abdullah.movies.util.Cache;
 import com.abdullah.movies.util.Text;
 
 import org.schabi.newpipe.extractor.InfoItem;
@@ -61,7 +62,10 @@ public class MoviesPlaylistExtractor extends PlaylistExtractor {
                     "هذا المصدر غير مفعّل. فعّله من إعدادات إضافة MoviesHub.");
         }
         try {
-            details = provider.series(downloader, ref.id, ref.title);
+            final Provider selected = provider;
+            final String seriesKey = "series|" + provider.id() + "|" + ref.id;
+            details = Cache.getOrLoad(seriesKey, 20 * 60 * 1000L,
+                    () -> selected.series(downloader, ref.id, ref.title));
         } catch (final Exception e) {
             throw new ExtractionException(messageOf(e), e);
         }

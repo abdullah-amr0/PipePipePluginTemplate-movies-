@@ -2,6 +2,7 @@ package com.abdullah.movies;
 
 import com.abdullah.movies.model.MediaDetails;
 import com.abdullah.movies.provider.Provider;
+import com.abdullah.movies.util.Cache;
 import com.abdullah.movies.util.Http;
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
@@ -176,7 +177,10 @@ public class MoviesStreamExtractor extends StreamExtractor {
 
         final MediaDetails details;
         try {
-            details = provider.load(downloader, ref.id, ref.seriesId, ref.title);
+            final String cacheKey = "load|" + provider.id() + "|" + ref.id + "|"
+                    + (ref.seriesId == null ? "" : ref.seriesId);
+            details = Cache.getOrLoad(cacheKey, 5 * 60 * 1000L,
+                    () -> provider.load(downloader, ref.id, ref.seriesId, ref.title));
         } catch (final Exception e) {
             providerError = messageOf(e);
             return;

@@ -110,13 +110,13 @@ public final class Resolvers {
 
         final List<ResolvedStream> streams = new ArrayList<>();
         final ExecutorService pool = Executors.newFixedThreadPool(
-                Math.min(4, Math.max(1, tasks.size())), runnable -> {
+                Math.min(6, Math.max(1, tasks.size())), runnable -> {
                     final Thread thread = new Thread(runnable, "movieshub-resolver");
                     thread.setDaemon(true);
                     return thread;
                 });
         try {
-            final List<Future<ResolvedStream>> futures = pool.invokeAll(tasks, 25, TimeUnit.SECONDS);
+            final List<Future<ResolvedStream>> futures = pool.invokeAll(tasks, 12, TimeUnit.SECONDS);
             for (final Future<ResolvedStream> future : futures) {
                 try {
                     if (!future.isCancelled()) {

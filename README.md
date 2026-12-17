@@ -40,6 +40,22 @@ from the API.
 Each source has its own on/off switch in the plugin settings; the base URLs of
 the Worker, the WordPress sources and CimaClub can also be changed there.
 
+### Performance
+
+- Searches run all enabled providers in parallel and return the fastest results
+  after a deadline (10 seconds) instead of waiting for the slowest site. Slow
+  providers keep running in the background and their results are served from
+  cache on the next search.
+- Successful searches are cached for 5 minutes, series episode lists for 20
+  minutes and resolved playable streams for 5 minutes, so repeating a search or
+  reopening an item is instant.
+- The WordPress providers request only the featured media embed
+  (`_embed=wp:featuredmedia`) and run the dubbed search at the same time as the
+  normal one. Their title and episode lookups no longer block each other.
+- Embed resolution and HLS master parsing run several requests at once, and
+  CimaClub builds series results from the search card without downloading each
+  episode page during search.
+
 The WordPress sources (MovizLand, Fushaar, Cima4U, TopCinema, TukTuk, Akwam,
 Wecima, MySeed and CimaClub) use the site's WordPress REST search and each
 site's watch servers. Their embeds are resolved in the plugin: the

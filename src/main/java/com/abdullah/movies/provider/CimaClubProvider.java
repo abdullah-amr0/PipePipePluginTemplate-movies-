@@ -7,6 +7,7 @@ import com.abdullah.movies.model.SeriesDetails;
 import com.abdullah.movies.resolver.ResolvedStream;
 import com.abdullah.movies.resolver.Resolvers;
 import com.abdullah.movies.util.Http;
+import com.abdullah.movies.util.Parallel;
 import com.abdullah.movies.util.Text;
 import com.abdullah.movies.util.Urls;
 import com.abdullah.movies.util.Wp;
@@ -107,22 +108,29 @@ public final class CimaClubProvider implements Provider {
 
     @Override
     public List<MediaItem> search(final Downloader downloader, final String query) throws Exception {
-        final List<Block> blocks = new ArrayList<>(searchBlocks(downloader, query));
-        // A dubbed copy is often published as its own CimaClub page. Search for it as well so
-        // an Arabic viewer does not silently get only the subtitled version.
+        // A dubbed copy is often published as its own CimaClub page. Search for it in
+        // parallel with the normal query so both editions are listed without doubling
+        // the response time.
         final String lower = query == null ? "" : query.toLowerCase(Locale.ROOT);
-        if (!lower.contains("مدبلج") && !lower.contains("dubbed")) {
-            try {
-                for (final Block block : searchBlocks(downloader, query + " مدبلج")) {
-                    // The site treats the extra word loosely and can return every dubbed
-                    // title, so keep only the dubbed copies of what was actually searched.
-                    if (block.title.contains("مدبلج") && matchesQuery(block.title, query)) {
-                        blocks.add(block);
-                    }
+        final boolean wantDubbed = !lower.contains("مدبلج") && !lower.contains("dubbed");
+        final Future<List<Block>> baseFuture = Parallel.submit(
+                () -> searchBlocks(downloader, query));
+        final Future<List<Block>> dubbedFuture = wantDubbed ? Parallel.submit(() -> {
+            final List<Block> extra = new ArrayList<>();
+            for (final Block block : searchBlocks(downloader, query + " مدبلج")) {
+                // The site treats the extra word loosely and can return every dubbed
+                // title, so keep only the dubbed copies of what was actually searched.
+                if (block.title.contains("مدبلج") && matchesQuery(block.title, query)) {
+                    extra.add(block);
                 }
-            } catch (final Exception ignored) {
-                // the normal results are still useful when the extra query fails
             }
+            return extra;
+        }) : null;
+        final List<Block> blocks = new ArrayList<>(
+                Parallel.get(baseFuture, 25000, Collections.<Block>emptyList()));
+        if (dubbedFuture != null) {
+            blocks.addAll(Parallel.getQuietly(dubbedFuture, 25000,
+                    Collections.<Block>emptyList()));
         }
         if (blocks.isEmpty()) {
             return Collections.emptyList();
@@ -148,8 +156,40 @@ public final class CimaClubProvider implements Provider {
                 items.add(item);
             }
         }
-        items.addAll(seriesItems(downloader, new ArrayList<>(series.values())));
+        for (final Block block : series.values()) {
+            final MediaItem item = seriesItemFromBlock(block);
+            if (item != null) {
+                items.add(item);
+            }
+        }
         return items;
+    }
+
+    /**
+     * Builds the series result straight from the search card. The episode URL already
+     * contains the full episode list and a link to the series page, so fetching the page
+     * during search only made search slow for no benefit.
+     */
+    private MediaItem seriesItemFromBlock(final Block block) {
+        if (block.url == null || Urls.https(block.url) == null) {
+            return null;
+        }
+        String title = Wp.showTitle(block.title);
+        if (title.isEmpty()) {
+            title = cleanName(SERIES_GROUP.matcher(block.title).replaceAll(" "));
+        }
+        if (title.isEmpty()) {
+            return null;
+        }
+        if (Wp.dubbed(block.title) && !Wp.dubbed(title)) {
+            final String flavor = Wp.flavorKey(block.title);
+            final int dash = flavor.indexOf('-');
+            title = dash > 0
+                    ? title + " مدبلج " + flavor.substring(dash + 1)
+                    : title + " مدبلج";
+        }
+        return new MediaItem(id(), Urls.https(block.url), Text.clean(title),
+                Urls.https(block.poster), yearOf(title), MediaItem.SERIES, null);
     }
 
     private List<Block> searchBlocks(final Downloader downloader, final String query)
@@ -197,7 +237,7 @@ public final class CimaClubProvider implements Provider {
                     return thread;
                 });
         try {
-            final List<Future<MediaItem>> futures = pool.invokeAll(tasks, 25, TimeUnit.SECONDS);
+            final List<Future<MediaItem>> futures = pool.invokeAll(tasks, 8, TimeUnit.SECONDS);
             for (final Future<MediaItem> future : futures) {
                 try {
                     if (!future.isCancelled()) {

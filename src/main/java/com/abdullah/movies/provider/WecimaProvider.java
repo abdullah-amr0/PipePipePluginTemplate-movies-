@@ -7,6 +7,7 @@ import com.abdullah.movies.model.SeriesDetails;
 import com.abdullah.movies.resolver.ResolvedStream;
 import com.abdullah.movies.resolver.Resolvers;
 import com.abdullah.movies.util.Http;
+import com.abdullah.movies.util.Parallel;
 import com.abdullah.movies.util.Text;
 import com.abdullah.movies.util.Urls;
 import com.abdullah.movies.util.Wp;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -182,23 +184,28 @@ public final class WecimaProvider implements Provider {
     public List<MediaItem> search(final Downloader downloader, final String query) throws Exception {
         final List<Block> blocks = new ArrayList<>();
         final Set<String> seenBlocks = new LinkedHashSet<>();
-        for (final Block block : searchHtml(downloader, query)) {
+        final String lower = query == null ? "" : query.toLowerCase(Locale.ROOT);
+        final boolean wantDubbed = !lower.contains("مدبلج") && !lower.contains("dubbed")
+                && !lower.contains("دبلجة");
+        // Fetch the dubbed search in parallel with the normal one.
+        final Future<List<Block>> baseFuture = Parallel.submit(
+                () -> searchHtml(downloader, query));
+        final Future<List<Block>> dubbedFuture = wantDubbed ? Parallel.submit(
+                () -> searchHtml(downloader, query + " مدبلج")) : null;
+        for (final Block block : Parallel.get(baseFuture, 25000,
+                Collections.<Block>emptyList())) {
             if (block.url != null && seenBlocks.add(block.url)) {
                 blocks.add(block);
             }
         }
         // Dubbed copies are often published as their own page under a slightly different
         // title. Fetch them explicitly too so every dubbing edition is listed separately.
-        final String lower = query == null ? "" : query.toLowerCase(Locale.ROOT);
-        if (!lower.contains("مدبلج") && !lower.contains("dubbed") && !lower.contains("دبلجة")) {
-            try {
-                for (final Block block : searchHtml(downloader, query + " مدبلج")) {
-                    if (block.url != null && seenBlocks.add(block.url)) {
-                        blocks.add(block);
-                    }
+        if (dubbedFuture != null) {
+            for (final Block block : Parallel.getQuietly(dubbedFuture, 25000,
+                    Collections.<Block>emptyList())) {
+                if (block.url != null && seenBlocks.add(block.url)) {
+                    blocks.add(block);
                 }
-            } catch (final Exception ignored) {
-                // the normal results are still useful
             }
         }
         final Map<String, Block> movies = new LinkedHashMap<>();

@@ -2,6 +2,8 @@ package com.abdullah.movies;
 
 import com.abdullah.movies.model.MediaItem;
 import com.abdullah.movies.provider.Provider;
+import com.abdullah.movies.util.Cache;
+import com.abdullah.movies.util.Parallel;
 
 import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.ListExtractor;
@@ -21,11 +23,10 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Aggregates the search results of every enabled provider.
@@ -64,43 +65,41 @@ public class MoviesSearchExtractor extends SearchExtractor {
                     "كل المصادر معطّلة. فعّل مصدرًا واحدًا على الأقل من إعدادات إضافة MoviesHub.");
         }
 
-        final List<Callable<List<MediaItem>>> tasks = new ArrayList<>();
+        final List<Future<List<MediaItem>>> futures = new ArrayList<>();
         for (final Provider provider : providers) {
-            tasks.add(() -> provider.search(downloader, query));
+            final String cacheKey = "search|" + provider.id() + "|" + query;
+            futures.add(Parallel.submit(() -> Cache.getOrLoad(cacheKey, 5 * 60 * 1000L,
+                    () -> provider.search(downloader, query))));
         }
 
-        final ExecutorService pool = Executors.newFixedThreadPool(
-                Math.max(1, tasks.size()), runnable -> {
-                    final Thread thread = new Thread(runnable, "movieshub-search");
-                    thread.setDaemon(true);
-                    return thread;
-                });
-        try {
-            final List<Future<List<MediaItem>>> futures = pool.invokeAll(tasks, 30,
-                    TimeUnit.SECONDS);
-            for (int i = 0; i < futures.size(); i++) {
-                final Provider provider = providers.get(i);
-                final Future<List<MediaItem>> future = futures.get(i);
-                if (future.isCancelled()) {
-                    errors.add(new ExtractionException(
-                            provider.displayName() + " لم يستجب في الوقت المناسب."));
-                    continue;
-                }
-                try {
-                    final List<MediaItem> results = future.get();
-                    if (results != null) {
-                        addItems(provider, results);
-                    }
-                } catch (final Exception e) {
-                    errors.add(new ExtractionException(
-                            "تعذّر البحث في " + provider.displayName() + ".", e));
-                }
+        // Return whatever the fast providers found after ten seconds. A slow source keeps
+        // running in the background and lands in the cache for the next search instead of
+        // making the user wait for the slowest site on every query.
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        for (int i = 0; i < futures.size(); i++) {
+            final Provider provider = providers.get(i);
+            final Future<List<MediaItem>> future = futures.get(i);
+            final long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                errors.add(new ExtractionException(
+                        provider.displayName() + " لم يستجب في الوقت المناسب."));
+                continue;
             }
-        } catch (final InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ExtractionException("تم إيقاف البحث.", e);
-        } finally {
-            pool.shutdownNow();
+            try {
+                final List<MediaItem> results = future.get(remaining, TimeUnit.NANOSECONDS);
+                if (results != null) {
+                    addItems(provider, results);
+                }
+            } catch (final TimeoutException e) {
+                errors.add(new ExtractionException(
+                        provider.displayName() + " لم يستجب في الوقت المناسب."));
+            } catch (final ExecutionException e) {
+                errors.add(new ExtractionException(
+                        "تعذّر البحث في " + provider.displayName() + ".", e.getCause()));
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new ExtractionException("تم إيقاف البحث.", e);
+            }
         }
 
         if (items.isEmpty() && !errors.isEmpty()) {

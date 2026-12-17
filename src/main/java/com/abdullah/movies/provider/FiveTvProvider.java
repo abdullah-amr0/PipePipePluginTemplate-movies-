@@ -8,6 +8,7 @@ import com.abdullah.movies.resolver.ResolvedStream;
 import com.abdullah.movies.resolver.Resolvers;
 import com.abdullah.movies.util.Html;
 import com.abdullah.movies.util.Http;
+import com.abdullah.movies.util.Parallel;
 import com.abdullah.movies.util.Text;
 import com.abdullah.movies.util.Urls;
 import com.abdullah.movies.util.Wp;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -142,19 +144,25 @@ public final class FiveTvProvider implements Provider {
         if (query.isEmpty()) {
             return Collections.emptyList();
         }
-        final List<Card> cards = new ArrayList<>(searchHtml(downloader, query));
         final String lower = query.toLowerCase(Locale.ROOT);
-        if (!lower.contains("مدبلج") && !lower.contains("dubbed")
-                && !lower.contains("دبلجة")) {
-            try {
-                for (final Card card : searchHtml(downloader, query + " مدبلج")) {
-                    if (card.dubbed() && card.matches(query)) {
-                        cards.add(card);
-                    }
+        final boolean wantDubbed = !lower.contains("مدبلج") && !lower.contains("dubbed")
+                && !lower.contains("دبلجة");
+        final Future<List<Card>> baseFuture = Parallel.submit(
+                () -> searchHtml(downloader, query));
+        final Future<List<Card>> dubbedFuture = wantDubbed ? Parallel.submit(() -> {
+            final List<Card> extra = new ArrayList<>();
+            for (final Card card : searchHtml(downloader, query + " مدبلج")) {
+                if (card.dubbed() && card.matches(query)) {
+                    extra.add(card);
                 }
-            } catch (final Exception ignored) {
-                // subtitled results are still useful
             }
+            return extra;
+        }) : null;
+        final List<Card> cards = new ArrayList<>(
+                Parallel.get(baseFuture, 25000, Collections.<Card>emptyList()));
+        if (dubbedFuture != null) {
+            cards.addAll(Parallel.getQuietly(dubbedFuture, 25000,
+                    Collections.<Card>emptyList()));
         }
         final Map<String, Card> movies = new LinkedHashMap<>();
         final Map<String, Card> series = new LinkedHashMap<>();
