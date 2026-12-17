@@ -9,6 +9,7 @@ import com.abdullah.movies.resolver.Resolvers;
 import com.abdullah.movies.util.Http;
 import com.abdullah.movies.util.Text;
 import com.abdullah.movies.util.Urls;
+import com.abdullah.movies.util.Wp;
 
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
@@ -329,8 +330,9 @@ public final class CimaClubProvider implements Provider {
             if (stream.url == null || !seenUrls.add(stream.url)) {
                 continue;
             }
-            if (Urls.pathOf(stream.url).toLowerCase(Locale.ROOT).contains(".m3u8")) {
-                if (Text.empty(details.hlsUrl)) {
+            if (HlsExposure.looksLikeHls(stream.url)) {
+                if (!HlsExposure.expose(downloader, stream.url, stream.headers,
+                        stream.server, details) && Text.empty(details.hlsUrl)) {
                     details.hlsUrl = stream.url;
                     details.manifestHeaders = stream.headers;
                 }
@@ -466,13 +468,15 @@ public final class CimaClubProvider implements Provider {
     }
 
     private static String seriesKey(final String title) {
-        // Keep dubbed and subtitled releases of the same show apart: they are separate
-        // catalogue entries and the viewer may specifically want the dub.
-        final String flavor = title.contains("مدبلج") ? "|dub"
-                : title.contains("مترجم") ? "|sub" : "";
-        String value = SERIES_GROUP.matcher(title).replaceAll(" ");
+        // Keep dubbed and subtitled releases of the same show apart, and keep different
+        // dubbing languages (مدبلج مصري / خليجي ...) separate too.
+        final String flavor = Wp.flavorKey(title);
+        final String stripped = Wp.stripFlavor(title);
+        final String source = stripped.contains("مترجم") ? stripped : title;
+        String value = SERIES_GROUP.matcher(source).replaceAll(" ");
         value = Text.clean(value);
-        return value.toLowerCase(Locale.ROOT) + flavor;
+        return value.toLowerCase(Locale.ROOT) + flavor
+                + (source.contains("مترجم") ? "|sub" : "");
     }
 
     private static String movieKey(final String title) {

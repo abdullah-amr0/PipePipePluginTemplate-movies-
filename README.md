@@ -18,25 +18,42 @@ sources behind a single search screen:
 | `topcinema` | Arabic movies and series | TopCinema |
 | `tuktuk` | Arabic movies and series | TukTukCinema |
 | `akwam` | Arabic movies, series and anime | Akwam |
+| `aflaam` | Arabic movies and series | Aflaam (direct 1080p/720p/480p/360p MP4 links) |
+| `5tv` | Arabic movies and series (subbed and dubbed) | 5TV |
 
 Movies open as normal videos. Series are exposed as playlists whose items are
 the episodes of every season. Each result is labelled with its source, so the
 same title found on several sources shows up once per source.
 
 Every playable source is listed with its own label, and all qualities that the
-source offers are included. The NetMirror sources additionally expose every
-available audio language as a selectable audio track (Arabic is marked as
-default when present) plus the available subtitle tracks.
+source offers are included. Dubbed and subtitled editions are kept as separate
+results (with their dubbing qualifier, e.g. "مدبلج" or "مدبلج مصري", in the
+title) instead of being merged into one entry.
+
+HLS masters are inspected in the plugin: every video variant becomes its own
+quality and, when the master lists separate audio renditions
+(`EXT-X-MEDIA:TYPE=AUDIO`), every audio language is exposed as a selectable
+audio track (Arabic is marked as default when present) plus any subtitle
+tracks. NetMirror sources additionally expose every available audio language
+from the API.
 
 Each source has its own on/off switch in the plugin settings; the base URLs of
 the Worker, the WordPress sources and CimaClub can also be changed there.
 
-The WordPress sources (MovizLand, Fushaar, Cima4U, TopCinema, TukTuk and Akwam)
-use the site's WordPress REST search and each site's watch servers. Their
-embeds are resolved in the plugin: the 1vid/MP4Plus/AnaFast/Vidoba/VidSpeed/
-VideoTube/OkStream/StreamRuby/EarnVids family (direct MP4s, packed players and
-HLS masters), Doodstream aliases, UpDown, Mixdrop, Voe, Streamtape, Vidmoly
-and plain HLS masters with every variant listed as its own quality.
+The WordPress sources (MovizLand, Fushaar, Cima4U, TopCinema, TukTuk, Akwam,
+Wecima, MySeed and CimaClub) use the site's WordPress REST search and each
+site's watch servers. Their embeds are resolved in the plugin: the
+1vid/MP4Plus/AnaFast/Vidoba/VidSpeed/VideoTube/OkStream/StreamRuby/EarnVids
+family (direct MP4s, packed players and HLS masters), StreamHG/minochinos
+(`hls2`/`hls3`/`hls4` masters), Doodstream aliases, UpDown, Mixdrop, Voe,
+Streamtape, Vidmoly, the `mycima-my.com` wrapper player, and plain HLS masters
+with every variant, audio track and subtitle listed separately.
+
+Wecima automatically tries its mirrors (`mycima.fly`, `mycima.cx`,
+`mycima.live`, `mycima.team`) if the configured domain stops responding.
+Aflaam reads its direct MP4 quality links, and 5TV resolves its
+`data-server-url` embeds (StreamHG/minochinos, morencius) while following its
+rotating entry domain.
 
 ## Installing
 
@@ -66,9 +83,11 @@ providers behind [`MoviesService`](src/main/java/com/abdullah/movies/MoviesServi
 - Search results carry synthetic `https://movieshub.local/...` identities
   (see [`SourceUrls`](src/main/java/com/abdullah/movies/SourceUrls.java)); the
   stream and playlist extractors decode them and call the right provider.
-- [`resolver/`](src/main/java/com/abdullah/movies/resolver/) turns Doodstream
-  (including `my3cloud.com`) and Mixdrop (including `mxdrop.click`) embeds into
-  direct MP4 links with the headers each host requires.
+- [`resolver/`](src/main/java/com/abdullah/movies/resolver/) turns supported
+  embed hosts into direct MP4 or HLS links with the headers each host requires,
+  and [`provider/HlsExposure.java`](src/main/java/com/abdullah/movies/provider/HlsExposure.java)
+  expands HLS masters into individual video variants, audio languages and
+  subtitles.
 
 Streaming never goes through the Worker except for the original MoviesHub
 source. NetMirror and CimaClub requests come from the device, so the player's

@@ -1,18 +1,20 @@
 {
-  "plugins":[{
-    "apiVersion":"1.1",
-    "package":"myservice-12.ppp",
-    "sha256":"edaedc219f69fbfe6efb4a26307fc62726c1e46ef9bdfac901a07ca16fa64774",
-    "signature":"EjKPoEXUVMBaeJpW5D2OWO/P+KeJhhsGuinJngBXiVoOwzxD/FG+fxMavVOjPJ+LPHh+Glgm+X9HMBsAGrwkAA==",
-    "nsfw":false,
-    "pluginId":"com.abdullah.movies",
-    "author":"Abdullah",
-    "name":"MoviesHub",
-    "description":"بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
-    "publicKey":"snIG1ST1kXz6p2Udz9owzRRYi8ChbJeeLRctarMWu2Y=",
-    "versionName":"1.4.0",
-    "versionCode":12
-  }],
-  "name":"My PipePipe Plugins",
-  "formatVersion":1
+  "plugins": [
+    {
+      "apiVersion": "1.1",
+      "package": "myservice-13.ppp",
+      "sha256": "1ba3afc089ad4eec9ddceaca4156eded9d55bb2bb2a4520edb9718d904155cc4",
+      "signature": "4hhWszuQmFFpBYKqZESEV4GRHuNdKPqsvpih3IkTPTkTllVS/OkjJzCBZ+iQQ2MVrA8C6cBmKE2Wq3xV6SO6DA==",
+      "nsfw": false,
+      "pluginId": "com.abdullah.movies",
+      "author": "Abdullah",
+      "name": "MoviesHub",
+      "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam وAflaam و5TV مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
+      "publicKey": "snIG1ST1kXz6p2Udz9owzRRYi8ChbJeeLRctarMWu2Y=",
+      "versionName": "1.5.0",
+      "versionCode": 13
+    }
+  ],
+  "name": "My PipePipe Plugins",
+  "formatVersion": 1
 }

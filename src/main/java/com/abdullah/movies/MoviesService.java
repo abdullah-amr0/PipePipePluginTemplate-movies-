@@ -3,9 +3,11 @@ package com.abdullah.movies;
 import static java.util.Collections.singletonList;
 import static org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCapability.VIDEO;
 
+import com.abdullah.movies.provider.AflaamProvider;
 import com.abdullah.movies.provider.AkwamProvider;
 import com.abdullah.movies.provider.Cima4UProvider;
 import com.abdullah.movies.provider.CimaClubProvider;
+import com.abdullah.movies.provider.FiveTvProvider;
 import com.abdullah.movies.provider.FushaarProvider;
 import com.abdullah.movies.provider.MovizLandProvider;
 import com.abdullah.movies.provider.MySeedProvider;
@@ -58,7 +60,9 @@ public class MoviesService extends StreamingService {
                 settingUrl(preferences, "cima4u_url", Cima4UProvider.DEFAULT_BASE),
                 settingUrl(preferences, "topcinema_url", TopCinemaProvider.DEFAULT_BASE),
                 settingUrl(preferences, "tuktuk_url", TukTukProvider.DEFAULT_BASE),
-                settingUrl(preferences, "akwam_url", AkwamProvider.DEFAULT_BASE)));
+                settingUrl(preferences, "akwam_url", AkwamProvider.DEFAULT_BASE),
+                settingUrl(preferences, "aflaam_url", AflaamProvider.DEFAULT_BASE),
+                settingUrl(preferences, "fivetv_url", FiveTvProvider.DEFAULT_BASE)));
     }
 
     @Override

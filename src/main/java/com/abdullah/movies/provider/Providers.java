@@ -23,10 +23,12 @@ public final class Providers {
     public static final String TOPCINEMA = "topcinema";
     public static final String TUKTUK = "tuktuk";
     public static final String AKWAM = "akwam";
+    public static final String AFLAM = "aflaam";
+    public static final String FIVETV = "5tv";
 
     public static final List<String> ALL = Collections.unmodifiableList(Arrays.asList(
             MOVIESHUB, NETFLIX, PRIME_VIDEO, HOTSTAR, CIMACLUB, WECIMA, MYSEED,
-            MOVIZLAND, FUSHAAR, CIMA4U, TOPCINEMA, TUKTUK, AKWAM));
+            MOVIZLAND, FUSHAAR, CIMA4U, TOPCINEMA, TUKTUK, AKWAM, AFLAM, FIVETV));
 
     private Providers() {
     }
@@ -41,7 +43,9 @@ public final class Providers {
                                         final String cima4uUrl,
                                         final String topCinemaUrl,
                                         final String tukTukUrl,
-                                        final String akwamUrl) {
+                                        final String akwamUrl,
+                                        final String aflaamUrl,
+                                        final String fiveTvUrl) {
         // Plugin API 1.1 only offers string/boolean settings, so every source is a switch.
         // The manifest defaults all of them to true; the null check keeps a host without
         // preferences (tests, a fresh install) fully enabled.
@@ -84,6 +88,12 @@ public final class Providers {
         }
         if (enabled(preferences, "source_akwam")) {
             providers.add(new AkwamProvider(akwamUrl));
+        }
+        if (enabled(preferences, "source_aflaam")) {
+            providers.add(new AflaamProvider(aflaamUrl));
+        }
+        if (enabled(preferences, "source_fivetv")) {
+            providers.add(new FiveTvProvider(fiveTvUrl));
         }
         return Collections.unmodifiableList(providers);
     }

@@ -71,7 +71,14 @@ public final class Resolvers {
                 || host.contains("earnvids")
                 || host.contains("lolololu")
                 || host.contains("lulustream")
-                || host.contains("d0o0d"));
+                || host.contains("d0o0d")
+                || host.contains("fastvip")
+                || host.contains("vidhide")
+                || host.contains("callistanise")
+                || host.contains("streamhg")
+                || host.contains("minochinos")
+                || host.contains("morencius")
+                || host.contains("mycima-my"));
     }
 
     /**
@@ -175,6 +182,14 @@ public final class Resolvers {
         }
         if (host.contains("vidoza")) {
             return vidoza(downloader, embed);
+        }
+        if (host.contains("mycima-my")) {
+            return mycimaWrapper(downloader, embed, pageReferer);
+        }
+        if (host.contains("fastvip") || host.contains("vidhide")
+                || host.contains("callistanise") || host.contains("streamhg")
+                || host.contains("minochinos") || host.contains("morencius")) {
+            return streamhg(downloader, embed, pageReferer);
         }
         return null;
     }
@@ -383,6 +398,146 @@ public final class Resolvers {
             return "OkStream";
         }
         return host;
+    }
+
+    // ------------------------------------------------------------------
+    // StreamHG family (fastvip, VidHidePlus, Callistanise, StreamHG)
+    // ------------------------------------------------------------------
+
+    /**
+     * These hosts share the StreamHG packed JWPlayer. The packed script contains a
+     * {@code links} object with hls2/hls3/hls4 variants; one is usually a master.txt and
+     * another a master.m3u8. Some of the relative CDN paths expire or return 502, so the
+     * candidates are probed and the first working playlist is returned.
+     */
+    private static ResolvedStream streamhg(final Downloader downloader, final String embedUrl,
+                                           final String pageReferer) throws Exception {
+        final Map<String, String> headers = new LinkedHashMap<>();
+        final String pageOrigin = pageReferer == null ? "" : Http.origin(pageReferer);
+        final String embedOrigin = Http.origin(embedUrl);
+        final String referer = pageOrigin.isEmpty() ? embedOrigin + "/" : pageOrigin + "/";
+        headers.put("Referer", referer);
+        headers.put("Accept-Language", "ar,en;q=0.8");
+        headers.put("User-Agent", Http.CHROME_UA);
+
+        final Response response = fetchWithReferer(downloader, embedUrl, headers);
+        if (response.responseCode() < 200 || response.responseCode() >= 300) {
+            throw new IllegalStateException("StreamHG host rejected the request ("
+                    + response.responseCode() + ")");
+        }
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("StreamHG is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, embedUrl);
+        final String decoded = unpackOrHtml(html);
+
+        final Map<String, String> links = new LinkedHashMap<>();
+        final Matcher matcher = Pattern.compile(
+                "[\"']?(hls\\d+)[\"']?\\s*:\\s*[\"']([^\"']+)[\"']",
+                Pattern.CASE_INSENSITIVE).matcher(decoded);
+        while (matcher.find()) {
+            final String value = unescape(matcher.group(2));
+            links.put(matcher.group(1).toLowerCase(java.util.Locale.ROOT), value);
+        }
+
+        final Map<String, String> streamHeaders = new LinkedHashMap<>();
+        final String finalOrigin = Http.origin(embedFinal);
+        streamHeaders.put("Referer", (finalOrigin.isEmpty() ? embedOrigin : finalOrigin) + "/");
+        streamHeaders.put("User-Agent", Http.CHROME_UA);
+
+        String chosen = null;
+        for (final String key : new String[]{"hls3", "hls2", "hls4"}) {
+            final String raw = links.get(key);
+            if (raw == null) {
+                continue;
+            }
+            final String url = Urls.resolve(embedFinal, raw);
+            if (url == null) {
+                continue;
+            }
+            if (chosen == null) {
+                chosen = url;
+            }
+            try {
+                final Response probe = Http.get(downloader, url, streamHeaders);
+                final String body = probe.responseBody();
+                if (probe.responseCode() >= 200 && probe.responseCode() < 300
+                        && body != null && (body.contains("#EXTM3U") || body.contains(".mp4"))) {
+                    chosen = url;
+                    break;
+                }
+            } catch (final Exception ignored) {
+                // try the next CDN variant
+            }
+        }
+        if (chosen == null) {
+            chosen = find(decoded,
+                    "sources\\s*:\\s*\\[\\s*\\{[^}]*file\\s*:\\s*[\"']([^\"']+)",
+                    "file\\s*:\\s*[\"']([^\"']+\\.(?:m3u8|mp4)[^\"']*)",
+                    "(https?://[^\"'\\s<>]+\\.m3u8[^\"'\\s<>]*)");
+        }
+        if (chosen == null) {
+            throw new IllegalStateException("StreamHG file URL not found");
+        }
+        chosen = Urls.resolve(embedFinal, chosen);
+        return new ResolvedStream(Urls.https(chosen), qualityOf(html), "StreamHG",
+                streamHeaders);
+    }
+
+    // ------------------------------------------------------------------
+    // MyCima wrapper (mycima-my.com?mycimafsd=... / ?edn_player=...)
+    // ------------------------------------------------------------------
+
+    /**
+     * WeCima hides several of its servers behind an ArtPlayer wrapper on mycima-my.com.
+     * The base64 {@code mycimafsd} parameter is decoded server side into a page that sets
+     * {@code const videoUrl = "..."} (an mp4 or a master.txt/master.m3u8 playlist).
+     */
+    private static ResolvedStream mycimaWrapper(final Downloader downloader,
+                                                final String embedUrl,
+                                                final String pageReferer) throws Exception {
+        final Map<String, String> headers = new LinkedHashMap<>();
+        final String referer = Text.empty(pageReferer)
+                ? Http.origin(embedUrl) + "/" : pageReferer;
+        headers.put("Referer", referer);
+        headers.put("Accept-Language", "ar,en;q=0.8");
+        final Response response = Http.get(downloader, embedUrl, headers);
+        if (response.responseCode() < 200 || response.responseCode() >= 300) {
+            throw new IllegalStateException("MyCima wrapper rejected the request");
+        }
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("MyCima wrapper is blocked");
+        }
+        final String finalUrl = Http.finalUrl(response, embedUrl);
+        final String decoded = unpackOrHtml(html);
+        String url = find(decoded,
+                "videoUrl\\s*=\\s*[\"']([^\"']+)[\"']",
+                "videoUrl\\s*:\\s*[\"']([^\"']+)[\"']",
+                "url\\s*:\\s*[\"']([^\"']+\\.(?:m3u8|txt|mp4)[^\"']*)[\"']");
+        if (url == null) {
+            throw new IllegalStateException("MyCima wrapper video URL not found");
+        }
+        url = Urls.resolve(finalUrl, unescape(url));
+        final Map<String, String> streamHeaders = new LinkedHashMap<>();
+        final String origin = Http.origin(finalUrl);
+        streamHeaders.put("Referer", origin + "/");
+        streamHeaders.put("User-Agent", Http.CHROME_UA);
+        return new ResolvedStream(Urls.https(url), qualityOf(html), "MyCima",
+                streamHeaders);
+    }
+
+    private static String unescape(final String value) {
+        if (value == null) {
+            return null;
+        }
+        String out = value.trim().replace("\\/", "/");
+        out = out.replace("\\u0026", "&").replace("\\u0026amp;", "&")
+                .replace("\\u003d", "=").replace("\\u002F", "/")
+                .replace("\\u002f", "/").replace("\\u003A", ":")
+                .replace("\\u003a", ":").replace("&amp;", "&");
+        return out;
     }
 
     // ------------------------------------------------------------------
@@ -659,6 +814,8 @@ public final class Resolvers {
                 "mixdrop", "mxdrop", "1xdrop", "updown", "vidmoly", "voe", "filemoon",
                 "byse", "vidara", "f75s", "streamtape", "uqload", "vidoza",
                 "1vid", "mp4plus", "anafast", "vidoba", "vidspeed", "vidtube",
-                "okstream", "streamruby", "earnvids", "lulustream", "d0o0d")));
+                "okstream", "streamruby", "earnvids", "lulustream", "d0o0d",
+                "fastvip", "vidhide", "callistanise", "streamhg", "minochinos",
+                "morencius", "mycima-my")));
     }
 }

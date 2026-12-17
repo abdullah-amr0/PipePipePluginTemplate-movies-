@@ -9,6 +9,7 @@ import com.abdullah.movies.resolver.Resolvers;
 import com.abdullah.movies.util.Http;
 import com.abdullah.movies.util.Text;
 import com.abdullah.movies.util.Urls;
+import com.abdullah.movies.util.Wp;
 
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
@@ -339,8 +340,9 @@ public final class MySeedProvider implements Provider {
                 if (stream.url == null) {
                     continue;
                 }
-                if (Urls.pathOf(stream.url).toLowerCase(Locale.ROOT).contains(".m3u8")) {
-                    if (Text.empty(details.hlsUrl)) {
+                if (HlsExposure.looksLikeHls(stream.url)) {
+                    if (!HlsExposure.expose(downloader, stream.url, stream.headers,
+                            stream.server, details) && Text.empty(details.hlsUrl)) {
                         details.hlsUrl = stream.url;
                         details.manifestHeaders = stream.headers;
                     }
@@ -829,10 +831,12 @@ public final class MySeedProvider implements Provider {
     }
 
     private static String seriesKey(final String title) {
-        final String flavor = title.contains("مدبلج") ? "|dub"
-                : title.contains("مترجم") ? "|sub" : "";
-        return Text.clean(EPISODE_MARKER.matcher(title).replaceAll(" ")).toLowerCase(Locale.ROOT)
-                + flavor;
+        final String flavor = Wp.flavorKey(title);
+        final String base = Wp.stripFlavor(title).contains("مترجم")
+                || Wp.dubbed(title) ? Wp.stripFlavor(title) : title;
+        return Text.clean(EPISODE_MARKER.matcher(base).replaceAll(" "))
+                .toLowerCase(Locale.ROOT) + flavor
+                + (base.contains("مترجم") ? "|sub" : "");
     }
 
     private static String movieKey(final String title) {

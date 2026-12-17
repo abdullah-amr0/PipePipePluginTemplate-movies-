@@ -1,13 +1,13 @@
 {
   "pluginId": "com.abdullah.movies",
   "name": "MoviesHub",
-  "versionCode": 12,
-  "versionName": "1.4.0",
+  "versionCode": 13,
+  "versionName": "1.5.0",
   "apiVersion": "1.1",
   "author": "Abdullah",
   "entryClass": "com.abdullah.movies.MoviesPlugin",
   "issueUrl": "https://github.com/abdullah-amr0",
-  "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
+  "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam وAflaam و5TV مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
   "icon": "icon.png",
   "settings": [
     {
@@ -102,6 +102,20 @@
       "default": true
     },
     {
+      "key": "source_aflaam",
+      "type": "boolean",
+      "title": "Aflaam (عربي)",
+      "summary": "أفلام ومسلسلات من Aflaam مع جودات مباشرة 1080p و720p و480p و360p.",
+      "default": true
+    },
+    {
+      "key": "source_fivetv",
+      "type": "boolean",
+      "title": "5TV (عربي)",
+      "summary": "أفلام ومسلسلات عربية مترجمة ومدبلجة من 5TV مع سيرفرات StreamHG وVidmoly وغيرها.",
+      "default": true
+    },
+    {
       "key": "base_url",
       "type": "string",
       "title": "رابط MoviesHub",
@@ -120,7 +134,7 @@
       "type": "string",
       "title": "رابط Wecima",
       "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق Wecima. يجب أن يبدأ بـ https://",
-      "default": "https://wecima.lifestyle"
+      "default": "https://mycima.fly"
     },
     {
       "key": "myseed_url",
@@ -170,6 +184,20 @@
       "title": "رابط Akwam",
       "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق Akwam. يجب أن يبدأ بـ https://",
       "default": "https://akwams.my"
+    },
+    {
+      "key": "aflaam_url",
+      "type": "string",
+      "title": "رابط Aflaam",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق Aflaam. يجب أن يبدأ بـ https://",
+      "default": "https://aflaam.com"
+    },
+    {
+      "key": "fivetv_url",
+      "type": "string",
+      "title": "رابط 5TV",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق 5TV. يجب أن يبدأ بـ https://",
+      "default": "https://5tv.rest"
     }
   ]
 }

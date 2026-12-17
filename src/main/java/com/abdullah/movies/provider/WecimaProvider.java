@@ -9,6 +9,7 @@ import com.abdullah.movies.resolver.Resolvers;
 import com.abdullah.movies.util.Http;
 import com.abdullah.movies.util.Text;
 import com.abdullah.movies.util.Urls;
+import com.abdullah.movies.util.Wp;
 
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.downloader.Response;
@@ -37,7 +38,15 @@ import java.util.regex.Pattern;
 public final class WecimaProvider implements Provider {
 
     public static final String ID = "wecima";
-    public static final String DEFAULT_BASE = "https://wecima.lifestyle";
+    public static final String DEFAULT_BASE = "https://mycima.fly";
+
+    /** Working mirrors tried in order when the configured domain stops responding. */
+    private static final String[] MIRRORS = {
+            "https://mycima.fly",
+            "https://mycima.cx",
+            "https://mycima.live",
+            "https://mycima.team"
+    };
 
     private static final Pattern ITEM = Pattern.compile(
             "<div class=\"GridItem\">", Pattern.CASE_INSENSITIVE);
@@ -117,8 +126,46 @@ public final class WecimaProvider implements Provider {
         while (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
         }
+        // The old wecima.lifestyle / wecima.poker domains redirect into a Cloudflare
+        // challenge and never load. Users who kept the old setting are moved to the
+        // working MyCima domain automatically.
+        final String host = Urls.hostOf(base);
+        if (host != null && (host.contains("wecima.lifestyle") || host.contains("wecima.poker"))) {
+            base = DEFAULT_BASE;
+        }
         this.baseUrl = base;
         this.activeBase = base;
+    }
+
+    private List<Block> searchHtml(final Downloader downloader, final String query) throws Exception {
+        Exception last = null;
+        final List<String> bases = new ArrayList<>();
+        bases.add(activeBase);
+        for (final String mirror : MIRRORS) {
+            if (!bases.contains(mirror)) {
+                bases.add(mirror);
+            }
+        }
+        for (final String base : bases) {
+            try {
+                final Response response = Http.get(downloader,
+                        base + "/filtering/?keywords=" + Urls.encode(query)
+                                + "&Rated=&genre=&release-years=&category=&quality=&country=&language=",
+                        headers(base + "/"));
+                final String html = checked(response.responseBody(), "صفحة البحث في Wecima");
+                final String origin = Http.origin(Http.finalUrl(response, base));
+                if (!origin.isEmpty()) {
+                    activeBase = origin;
+                }
+                return parseBlocks(html);
+            } catch (final Exception e) {
+                last = e;
+            }
+        }
+        if (last != null) {
+            throw last;
+        }
+        return Collections.emptyList();
     }
 
     @Override
@@ -133,18 +180,27 @@ public final class WecimaProvider implements Provider {
 
     @Override
     public List<MediaItem> search(final Downloader downloader, final String query) throws Exception {
-        final Response response = Http.get(downloader,
-                activeBase + "/filtering/?keywords=" + Urls.encode(query)
-                        + "&Rated=&genre=&release-years=&category=&quality=&country=&language=",
-                headers(activeBase + "/"));
-        final String html = checked(response.responseBody(), "صفحة البحث في Wecima");
-        final String finalUrl = Http.finalUrl(response, activeBase);
-        final String origin = Http.origin(finalUrl);
-        if (!origin.isEmpty()) {
-            activeBase = origin;
+        final List<Block> blocks = new ArrayList<>();
+        final Set<String> seenBlocks = new LinkedHashSet<>();
+        for (final Block block : searchHtml(downloader, query)) {
+            if (block.url != null && seenBlocks.add(block.url)) {
+                blocks.add(block);
+            }
         }
-
-        final List<Block> blocks = parseBlocks(html);
+        // Dubbed copies are often published as their own page under a slightly different
+        // title. Fetch them explicitly too so every dubbing edition is listed separately.
+        final String lower = query == null ? "" : query.toLowerCase(Locale.ROOT);
+        if (!lower.contains("مدبلج") && !lower.contains("dubbed") && !lower.contains("دبلجة")) {
+            try {
+                for (final Block block : searchHtml(downloader, query + " مدبلج")) {
+                    if (block.url != null && seenBlocks.add(block.url)) {
+                        blocks.add(block);
+                    }
+                }
+            } catch (final Exception ignored) {
+                // the normal results are still useful
+            }
+        }
         final Map<String, Block> movies = new LinkedHashMap<>();
         final Map<String, Block> series = new LinkedHashMap<>();
         for (final Block block : blocks) {
@@ -209,9 +265,24 @@ public final class WecimaProvider implements Provider {
         }
 
         final List<ResolvedStream> resolved = Resolvers.resolve(downloader,
-                new ArrayList<>(embeds), 8);
+                new ArrayList<>(embeds), Math.max(8, embeds.size()), origin + "/");
         int index = 0;
         for (final ResolvedStream stream : resolved) {
+            if (stream == null || stream.url == null) {
+                continue;
+            }
+            if (HlsExposure.looksLikeHls(stream.url)) {
+                // Split master playlists so every quality and embedded audio language
+                // becomes selectable instead of silently playing the default rendition.
+                if (!HlsExposure.expose(downloader, stream.url, stream.headers,
+                        stream.server, details)) {
+                    if (Text.empty(details.hlsUrl)) {
+                        details.hlsUrl = stream.url;
+                        details.manifestHeaders = stream.headers;
+                    }
+                }
+                continue;
+            }
             final org.schabi.newpipe.extractor.stream.VideoStream video =
                     MediaDetails.video("wecima_" + index++, stream.url, stream.quality,
                             stream.headers, stream.server);
@@ -219,11 +290,11 @@ public final class WecimaProvider implements Provider {
                 details.videoStreams.add(video);
             }
         }
-        if (details.videoStreams.isEmpty()) {
+        if (details.videoStreams.isEmpty() && Text.empty(details.hlsUrl)) {
             throw new IllegalStateException(
                     "السيرفرات المتاحة لهذا العنصر غير مدعومة حاليًا. جرّب مصدرًا آخر.");
         }
-        details.hlsUrl = "";
+        details.hlsUrl = details.hlsUrl == null ? "" : details.hlsUrl;
         return details;
     }
 
@@ -386,8 +457,7 @@ public final class WecimaProvider implements Provider {
     }
 
     private static String seriesKey(final String title) {
-        final String flavor = title.contains("مدبلج") ? "|dub"
-                : title.contains("مترجم") ? "|sub" : "";
+        final String flavor = Wp.flavorKey(title);
         return MARKER.matcher(title).replaceAll(" ").replaceAll("\\s+", " ")
                 .trim().toLowerCase(Locale.ROOT) + flavor;
     }

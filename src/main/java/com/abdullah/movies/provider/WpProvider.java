@@ -152,7 +152,8 @@ public abstract class WpProvider implements Provider {
             } else if (Wp.isSeries(post.title)) {
                 final String show = Wp.showTitle(post.title);
                 if (!show.isEmpty() && Wp.matches(query, post.title)) {
-                    final String key = Wp.showKey(show) + (Wp.dubbed(post.title) ? "|dub" : "");
+                    // Keep every dubbing edition separate (مدبلج / مدبلج مصري / خليجي ...).
+                    final String key = Wp.showKey(show) + Wp.flavorKey(post.title);
                     series.putIfAbsent(key, post);
                 }
             } else if (Wp.matches(query, post.title)) {
@@ -173,9 +174,10 @@ public abstract class WpProvider implements Provider {
     }
 
     private static String movieKey(final String title) {
-        String clean = Wp.movieTitle(title).replaceAll("\\b(?:19|20)\\d{2}\\b", " ");
-        clean = clean.replace("مدبلج", " ");
-        return Wp.showKey(clean) + (Wp.dubbed(title) ? "|dub" : "");
+        // Strip the dubbing marker from the base key, then append the full flavor
+        // (including the dubbing language) so different dubs never collapse together.
+        final String base = Wp.stripFlavor(Wp.movieTitle(title));
+        return Wp.showKey(base) + Wp.flavorKey(title);
     }
 
     protected MediaItem movieItem(final Wp.Post post) {
@@ -206,14 +208,35 @@ public abstract class WpProvider implements Provider {
         details.title = Text.empty(titleHint) ? "مسلسل" : titleHint.trim();
         details.uploader = displayName();
 
-        String hint = details.title;
-        if (hint.endsWith(" مدبلج")) {
-            hint = hint.substring(0, hint.length() - " مدبلج".length()).trim();
+        String hint = Wp.stripFlavor(details.title);
+        if (hint.isEmpty()) {
+            hint = details.title;
         }
         final boolean dubbed = Wp.dubbed(details.title);
+        final String hintFlavor = Wp.flavorKey(details.title);
 
         final Set<String> seen = new LinkedHashSet<>();
-        final List<Wp.Post> posts = Wp.searchAll(downloader, baseUrl, hint, 100, 2);
+        final List<Wp.Post> posts = new ArrayList<>();
+        final Set<String> seenLinks = new LinkedHashSet<>();
+        for (final Wp.Post post : Wp.searchAll(downloader, baseUrl, hint, 100, 2)) {
+            if (seenLinks.add(post.link)) {
+                posts.add(post);
+            }
+        }
+        // Some sites store the dub marker on the episode pages only, so search with the
+        // suffix too when the selected item is a dubbed release.
+        if (dubbed || !Wp.dubbed(hint)) {
+            try {
+                for (final Wp.Post post : Wp.searchAll(downloader, baseUrl,
+                        hint + " مدبلج", 100, 2)) {
+                    if (seenLinks.add(post.link)) {
+                        posts.add(post);
+                    }
+                }
+            } catch (final Exception ignored) {
+                // the base search already returned what the site indexes
+            }
+        }
         if (seriesId != null && !seriesId.isEmpty()) {
             try {
                 final String page = Http.body(downloader, seriesId,
@@ -229,17 +252,41 @@ public abstract class WpProvider implements Provider {
             }
         }
 
-        int fallback = 1;
+        final List<Wp.Post> sameShow = new ArrayList<>();
         for (final Wp.Post post : posts) {
             if (!Wp.isEpisode(post.title)) {
-                continue;
-            }
-            if (Wp.dubbed(post.title) != dubbed) {
                 continue;
             }
             if (!Wp.sameShow(Wp.showTitle(post.title), hint)) {
                 continue;
             }
+            final String show = Wp.showTitle(post.title);
+            if (show.isEmpty()) {
+                continue;
+            }
+            sameShow.add(post);
+        }
+        // Prefer the exact dubbing edition, then the same dub/sub class, and only fall back
+        // to every matching episode when the site did not repeat the marker on each post.
+        List<Wp.Post> selected = new ArrayList<>();
+        for (final Wp.Post post : sameShow) {
+            if (Wp.flavorKey(post.title).equals(hintFlavor)) {
+                selected.add(post);
+            }
+        }
+        if (selected.isEmpty()) {
+            for (final Wp.Post post : sameShow) {
+                if (Wp.dubbed(post.title) == dubbed) {
+                    selected.add(post);
+                }
+            }
+        }
+        if (selected.isEmpty()) {
+            selected = sameShow;
+        }
+
+        int fallback = 1;
+        for (final Wp.Post post : selected) {
             if (!seen.add(post.link)) {
                 continue;
             }
@@ -415,51 +462,22 @@ public abstract class WpProvider implements Provider {
     }
 
     private static boolean isHls(final String url) {
-        final String path = Urls.pathOf(url).toLowerCase(Locale.ROOT);
-        return path.contains(".m3u8") || path.contains("/hls/");
+        return HlsExposure.looksLikeHls(url);
     }
 
-    /** Splits an HLS master into one selectable stream per quality. */
+    /** Splits an HLS master into selectable qualities, audio tracks and subtitles. */
     protected void addHls(final Downloader downloader, final String masterUrl,
                           final Map<String, String> headers, final String server,
                           final MediaDetails details) {
-        try {
-            final Response response = Http.get(downloader, masterUrl, headers);
-            final String body = response.responseBody();
-            final String finalUrl = Http.finalUrl(response, masterUrl);
-            final HlsPlaylist playlist = HlsPlaylist.parse(finalUrl, body);
-            if (playlist == null || playlist.variants.isEmpty()) {
-                if (Text.empty(details.hlsUrl)) {
-                    details.hlsUrl = masterUrl;
-                    details.manifestHeaders = headers;
-                }
-                return;
-            }
-            for (int i = 0; i < playlist.variants.size(); i++) {
-                final HlsPlaylist.Variant variant = playlist.variants.get(i);
-                try {
-                    final VideoStream.Builder builder = new VideoStream.Builder()
-                            .setId("hls" + details.videoStreams.size() + "_" + i)
-                            .setContent(variant.uri, true)
-                            .setIsVideoOnly(false)
-                            .setResolution(variant.resolution)
-                            .setMediaFormat(MediaFormat.MPEG_4)
-                            .setDeliveryMethod(DeliveryMethod.HLS);
-                    builder.setRequestHeaders(headers);
-                    details.videoStreams.add(builder.build());
-                } catch (final Exception ignored) {
-                    // one malformed variant must not hide the others
-                }
-            }
-            if (details.videoStreams.isEmpty() && Text.empty(details.hlsUrl)) {
-                details.hlsUrl = masterUrl;
-                details.manifestHeaders = headers;
-            }
-        } catch (final Exception ignored) {
-            if (Text.empty(details.hlsUrl)) {
-                details.hlsUrl = masterUrl;
-                details.manifestHeaders = headers;
-            }
+        // Exposes every variant and EXT-X-MEDIA audio/subtitle rendition. A master with
+        // separate audio is turned into video-only variants plus real AudioStream entries,
+        // which is what makes PipePipe's audio-language menu list every dubbing.
+        if (HlsExposure.expose(downloader, masterUrl, headers, server, details)) {
+            return;
+        }
+        if (Text.empty(details.hlsUrl)) {
+            details.hlsUrl = masterUrl;
+            details.manifestHeaders = headers;
         }
     }
 

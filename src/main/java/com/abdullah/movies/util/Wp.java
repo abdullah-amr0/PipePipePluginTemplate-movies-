@@ -39,7 +39,23 @@ public final class Wp {
     private static final Pattern YEAR = Pattern.compile("\\b(19\\d{2}|20\\d{2})\\b");
     private static final Pattern IS_EPISODE = Pattern.compile(
             "(?i)الحلقة\\s*\\S+|\\bS\\d{1,2}\\s*E\\d{1,3}\\b|\\bseason\\s*\\d+\\b");
-    private static final Pattern DUBBED = Pattern.compile("مدبلج|dubbed", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DUBBED = Pattern.compile("مدبلج|دبلجة|dubbed", Pattern.CASE_INSENSITIVE);
+    private static final String DUB_QUALIFIERS =
+            "(?:مصري(?:ة)?|خليجي(?:ة)?|سوري(?:ة)?|لبناني(?:ة)?|تركي(?:ة)?|هندي(?:ة)?"
+                    + "|عراقي(?:ة)?|مغربي(?:ة)?|جزائري(?:ة)?|تونسي(?:ة)?|يمني(?:ة)?"
+                    + "|سعودي(?:ة)?|كويتي(?:ة)?|اماراتي(?:ة)?|إماراتي(?:ة)?|قطري(?:ة)?"
+                    + "|بحريني(?:ة)?|عماني(?:ة)?|اردني(?:ة)?|أردني(?:ة)?|فلسطيني(?:ة)?"
+                    + "|سوداني(?:ة)?|ليبي(?:ة)?|موريتاني(?:ة)?|عربي(?:ة)?|اوروبي(?:ة)?"
+                    + "|أوروبي(?:ة)?|انجليزي(?:ة)?|إنجليزي(?:ة)?|فرنسي(?:ة)?|ألماني(?:ة)?"
+                    + "|الماني(?:ة)?|اسباني(?:ة)?|إسباني(?:ة)?|ايطالي(?:ة)?|إيطالي(?:ة)?"
+                    + "|ياباني(?:ة)?|كوري(?:ة)?|صيني(?:ة)?|روسي(?:ة)?|لاتيني(?:ة)?"
+                    + "|egyptian|gulf|syrian|lebanese|turkish|indian|iraqi|moroccan|arabic)";
+    private static final Pattern DUB_PHRASE = Pattern.compile(
+            "(?i)(?:مدبلج(?:ة|ه)?|دبلجة|(?<![A-Za-z])dubbed(?![A-Za-z]))"
+                    + "(?:\\s*[:\\-]?\\s*" + DUB_QUALIFIERS + ")?");
+    private static final Pattern DUB_QUALIFIER = Pattern.compile(
+            "(?i)(?:مدبلج(?:ة|ه)?|دبلجة|(?<![A-Za-z])dubbed(?![A-Za-z]))"
+                    + "\\s*[:\\-]?\\s*(" + DUB_QUALIFIERS + ")");
     private static final Pattern TRAILING_NOISE = Pattern.compile(
             "(?i)\\s*(?:مترجم(?:ة)?|مدبلج(?:ة)?|كامل(?:ة)?|اون\\s*لاين|أون\\s*لاين|HD|WEB[- ]?DL|1080p|720p|480p)\\s*$");
     // Java's \b only knows ASCII word characters, so Arabic markers must use an explicit
@@ -197,6 +213,32 @@ public final class Wp {
         return title != null && DUBBED.matcher(title).find();
     }
 
+    /**
+     * Removes the dubbed/subtitled marker (and its language qualifier, e.g. "مدبلج مصري")
+     * from a title. Used for grouping keys and show matching, not for display.
+     */
+    public static String stripFlavor(final String raw) {
+        if (raw == null) {
+            return "";
+        }
+        return DUB_PHRASE.matcher(raw).replaceAll(" ").replaceAll("\\s+", " ").trim();
+    }
+
+    /**
+     * A key that keeps different dubbing editions apart: "مدبلج" and "مدبلج مصري", or
+     * "مدبلج خليجي", are separate releases and must not collapse into one search result.
+     */
+    public static String flavorKey(final String title) {
+        if (title == null || !dubbed(title)) {
+            return "";
+        }
+        final Matcher matcher = DUB_QUALIFIER.matcher(title);
+        if (matcher.find() && matcher.group(1) != null && !matcher.group(1).isEmpty()) {
+            return "|dub-" + normalize(matcher.group(1)).replaceAll("\\s+", "");
+        }
+        return "|dub";
+    }
+
     public static String titleTag(final String html) {
         final Matcher matcher = TITLE_TAG.matcher(html == null ? "" : html);
         return matcher.find() ? Html.text(matcher.group(1)) : "";
@@ -298,7 +340,8 @@ public final class Wp {
 
     private static Set<String> showTokens(final String value) {
         final Set<String> out = new LinkedHashSet<>();
-        for (final String token : normalize(showTitle(value)).split("[^\\p{L}\\p{N}]+")) {
+        for (final String token : normalize(stripFlavor(showTitle(value)))
+                .split("[^\\p{L}\\p{N}]+")) {
             if (token.isEmpty() || "the".equals(token) || "a".equals(token)
                     || "an".equals(token) || "and".equals(token) || "of".equals(token)) {
                 continue;
@@ -309,7 +352,7 @@ public final class Wp {
     }
 
     public static String showKey(final String value) {
-        return normalize(showTitle(value)).replaceAll("[^\\p{L}\\p{N}]+", "");
+        return normalize(stripFlavor(showTitle(value))).replaceAll("[^\\p{L}\\p{N}]+", "");
     }
 
     private static String normalize(final String value) {

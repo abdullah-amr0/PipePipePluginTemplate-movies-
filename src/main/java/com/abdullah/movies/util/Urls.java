@@ -96,8 +96,10 @@ public final class Urls {
                 value = base.getScheme() + "://" + base.getHost()
                         + (base.getPort() > 0 ? ":" + base.getPort() : "") + value;
             } else {
-                final String base = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
-                value = new URI(base).resolve(value).toString();
+                // Standard RFC 3986 resolution against the full document URL, so a
+                // relative segment next to master.txt becomes dir/segment, not
+                // master.txt/segment.
+                value = new URI(baseUrl).resolve(value).toString();
             }
             return https(value);
         } catch (final Exception e) {
