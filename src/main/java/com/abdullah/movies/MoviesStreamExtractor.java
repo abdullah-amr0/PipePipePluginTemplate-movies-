@@ -4,6 +4,7 @@ import com.abdullah.movies.model.MediaDetails;
 import com.abdullah.movies.provider.Provider;
 import com.abdullah.movies.util.Cache;
 import com.abdullah.movies.util.Http;
+import com.abdullah.movies.util.Parallel;
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
@@ -30,6 +31,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -159,9 +164,9 @@ public class MoviesStreamExtractor extends StreamExtractor {
     }
 
     private void loadSource(final Downloader downloader) {
-        final SourceUrls.Ref ref;
+        final List<SourceUrls.Ref> refs;
         try {
-            ref = SourceUrls.parseStream(getUrl());
+            refs = SourceUrls.parseStream(getUrl());
         } catch (final Exception e) {
             providerError = "رابط هذا العنصر غير صالح. ابحث عنه من جديد.";
             return;
@@ -169,41 +174,82 @@ public class MoviesStreamExtractor extends StreamExtractor {
 
         final MoviesService service = getService() instanceof MoviesService
                 ? (MoviesService) getService() : null;
-        final Provider provider = service == null ? null : service.getProvider(ref.providerId);
-        if (provider == null) {
+        if (service == null) {
+            providerError = "خدمة MoviesHub غير متاحة.";
+            return;
+        }
+
+        final List<Future<SourceMerger.Loaded>> futures = new ArrayList<>();
+        final List<Provider> futureProviders = new ArrayList<>();
+        for (final SourceUrls.Ref ref : refs) {
+            final Provider provider = service.getProvider(ref.providerId);
+            if (provider == null) {
+                continue;
+            }
+            futureProviders.add(provider);
+            final SourceUrls.Ref fRef = ref;
+            futures.add(Parallel.submit(() -> {
+                final String cacheKey = "load|" + provider.id() + "|" + fRef.id + "|"
+                        + (fRef.seriesId == null ? "" : fRef.seriesId)
+                        + "|" + (fRef.title == null ? "" : fRef.title);
+                final MediaDetails details = Cache.getOrLoad(cacheKey, 5 * 60 * 1000L,
+                        () -> provider.load(downloader, fRef.id, fRef.seriesId, fRef.title));
+                return new SourceMerger.Loaded(fRef, provider, details);
+            }));
+        }
+
+        if (futures.isEmpty()) {
             providerError = "هذا المصدر غير مفعّل. فعّله من إعدادات إضافة MoviesHub.";
             return;
         }
 
-        final MediaDetails details;
-        try {
-            final String cacheKey = "load|" + provider.id() + "|" + ref.id + "|"
-                    + (ref.seriesId == null ? "" : ref.seriesId);
-            details = Cache.getOrLoad(cacheKey, 5 * 60 * 1000L,
-                    () -> provider.load(downloader, ref.id, ref.seriesId, ref.title));
-        } catch (final Exception e) {
-            providerError = messageOf(e);
+        final List<SourceMerger.Loaded> loaded = new ArrayList<>();
+        String firstFailure = null;
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45);
+        for (int i = 0; i < futures.size(); i++) {
+            try {
+                final long remaining = Math.max(1000L, deadline - System.nanoTime());
+                final SourceMerger.Loaded part = futures.get(i).get(remaining,
+                        TimeUnit.NANOSECONDS);
+                if (part != null && part.details != null) {
+                    loaded.add(part);
+                }
+            } catch (final TimeoutException e) {
+                futures.get(i).cancel(true);
+                if (firstFailure == null) {
+                    firstFailure = futureProviders.get(i).displayName()
+                            + " لم يستجب في الوقت المناسب.";
+                }
+            } catch (final ExecutionException e) {
+                if (firstFailure == null) {
+                    firstFailure = messageOf(e.getCause());
+                }
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                if (firstFailure == null) {
+                    firstFailure = "تم إيقاف تحميل العنصر.";
+                }
+                break;
+            }
+        }
+
+        if (loaded.isEmpty()) {
+            providerError = firstFailure != null ? firstFailure
+                    : "لم يُرجع أي سيرفر مدعوم ملفًا قابلًا للتشغيل لهذا العنصر.";
             return;
         }
 
-        titleOverride = details.title;
-        descriptionOverride = details.description;
-        posterOverride = details.poster;
-        uploaderOverride = details.uploader;
-        lengthOverride = details.durationSeconds;
-        hlsUrl = details.hlsUrl == null ? "" : details.hlsUrl;
-        manifestHeaders = details.manifestHeaders;
-        for (final VideoStream stream : details.videoStreams) {
-            if (stream != null) {
-                videoStreams.add(stream);
-            }
-        }
-        for (final AudioStream stream : details.audioStreams) {
-            if (stream != null) {
-                audioStreams.add(stream);
-            }
-        }
-        subtitles.addAll(details.subtitles);
+        final SourceMerger.Result merged = SourceMerger.merge(loaded);
+        titleOverride = merged.title;
+        descriptionOverride = merged.description;
+        posterOverride = merged.poster;
+        uploaderOverride = merged.uploader;
+        lengthOverride = merged.durationSeconds;
+        hlsUrl = "";
+        manifestHeaders = null;
+        videoStreams.addAll(merged.videoStreams);
+        audioStreams.addAll(merged.audioStreams);
+        subtitles.addAll(merged.subtitles);
 
         if (videoStreams.isEmpty() && hlsUrl.isEmpty()) {
             providerError = "لم يُرجع أي سيرفر مدعوم ملفًا قابلًا للتشغيل لهذا العنصر.";
@@ -457,7 +503,7 @@ public class MoviesStreamExtractor extends StreamExtractor {
         subtitles.clear();
     }
 
-    private static String messageOf(final Exception e) {
+    private static String messageOf(final Throwable e) {
         Throwable current = e;
         while (current != null) {
             if (current instanceof Http.HttpException) {

@@ -25,10 +25,14 @@ public final class Providers {
     public static final String AKWAM = "akwam";
     public static final String AFLAM = "aflaam";
     public static final String FIVETV = "5tv";
+    public static final String PRESSPLAY = "pressplay";
+    public static final String CIMAWEBAS = "cimawebas";
+    public static final String ARABSEED = "arabsed";
 
     public static final List<String> ALL = Collections.unmodifiableList(Arrays.asList(
             MOVIESHUB, NETFLIX, PRIME_VIDEO, HOTSTAR, CIMACLUB, WECIMA, MYSEED,
-            MOVIZLAND, FUSHAAR, CIMA4U, TOPCINEMA, TUKTUK, AKWAM, AFLAM, FIVETV));
+            MOVIZLAND, FUSHAAR, CIMA4U, TOPCINEMA, TUKTUK, AKWAM, AFLAM, FIVETV,
+            PRESSPLAY, CIMAWEBAS, ARABSEED));
 
     private Providers() {
     }
@@ -45,7 +49,10 @@ public final class Providers {
                                         final String tukTukUrl,
                                         final String akwamUrl,
                                         final String aflaamUrl,
-                                        final String fiveTvUrl) {
+                                        final String fiveTvUrl,
+                                        final String pressPlayUrl,
+                                        final String cimaWebasUrl,
+                                        final String arabSeedUrl) {
         // Plugin API 1.1 only offers string/boolean settings, so every source is a switch.
         // The manifest defaults all of them to true; the null check keeps a host without
         // preferences (tests, a fresh install) fully enabled.
@@ -94,6 +101,15 @@ public final class Providers {
         }
         if (enabled(preferences, "source_fivetv")) {
             providers.add(new FiveTvProvider(fiveTvUrl));
+        }
+        if (enabled(preferences, "source_pressplay")) {
+            providers.add(new PressPlayZProvider(pressPlayUrl));
+        }
+        if (enabled(preferences, "source_cimawebas")) {
+            providers.add(new CimaWebasProvider(cimaWebasUrl));
+        }
+        if (enabled(preferences, "source_arabsed")) {
+            providers.add(new ArabSeedProvider(arabSeedUrl));
         }
         return Collections.unmodifiableList(providers);
     }

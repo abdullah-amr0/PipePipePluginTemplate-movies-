@@ -78,6 +78,9 @@ public final class Resolvers {
                 || host.contains("streamhg")
                 || host.contains("minochinos")
                 || host.contains("morencius")
+                || host.contains("streamwish")
+                || host.contains("topcineema")
+                || host.contains("topcinemaa")
                 || host.contains("mycima-my"));
     }
 
@@ -144,6 +147,9 @@ public final class Resolvers {
         if (host == null) {
             return null;
         }
+        if (host.contains("topcineema") || host.contains("topcinemaa")) {
+            return topCinemaWrapper(downloader, embed, pageReferer);
+        }
         if (host.contains("mixdrop") || host.contains("mxdrop")
                 || host.contains("1xdrop")) {
             return mixdrop(downloader, embed);
@@ -163,6 +169,10 @@ public final class Resolvers {
         }
         if (host.contains("updown")) {
             return updown(downloader, embed);
+        }
+        if (host.contains("streamwish") || host.contains("topcineema")
+                || host.contains("topcinemaa")) {
+            return streamhg(downloader, embed, pageReferer);
         }
         if (host.contains("streamtape")) {
             return streamtape(downloader, embed);
@@ -447,7 +457,11 @@ public final class Resolvers {
         streamHeaders.put("User-Agent", Http.CHROME_UA);
 
         String chosen = null;
-        for (final String key : new String[]{"hls3", "hls2", "hls4"}) {
+        final boolean wish = Urls.hostOf(embedUrl) != null
+                && Urls.hostOf(embedUrl).contains("streamwish");
+        final String[] candidates = wish
+                ? new String[]{"hls4", "hls2", "hls3"} : new String[]{"hls3", "hls2", "hls4"};
+        for (final String key : candidates) {
             final String raw = links.get(key);
             if (raw == null) {
                 continue;
@@ -481,8 +495,40 @@ public final class Resolvers {
             throw new IllegalStateException("StreamHG file URL not found");
         }
         chosen = Urls.resolve(embedFinal, chosen);
-        return new ResolvedStream(Urls.https(chosen), qualityOf(html), "StreamHG",
+        final String host = Urls.hostOf(embedUrl);
+        final String server = host != null && host.contains("streamwish")
+                ? "StreamWish" : "StreamHG";
+        return new ResolvedStream(Urls.https(chosen), qualityOf(html), server,
                 streamHeaders);
+    }
+
+    /**
+     * TopCinema's play.php wrapper simply embeds the real host in an iframe. Fetch the
+     * wrapper, read the iframe, and resolve it with the wrapper's origin as Referer.
+     */
+    private static ResolvedStream topCinemaWrapper(final Downloader downloader,
+                                                   final String embedUrl,
+                                                   final String pageReferer) throws Exception {
+        final Map<String, String> headers = new LinkedHashMap<>();
+        final String referer = Text.empty(pageReferer)
+                ? Http.origin(embedUrl) + "/" : pageReferer;
+        headers.put("Referer", referer);
+        headers.put("User-Agent", Http.CHROME_UA);
+        final Response response = Http.get(downloader, embedUrl, headers);
+        if (response.responseCode() < 200 || response.responseCode() >= 300) {
+            throw new IllegalStateException("TopCinema wrapper rejected the request");
+        }
+        final String finalUrl = Http.finalUrl(response, embedUrl);
+        final String html = response.responseBody();
+        final String src = find(html, "<iframe[^>]*src=[\"']([^\"']+)[\"']");
+        if (src == null) {
+            throw new IllegalStateException("TopCinema wrapper iframe not found");
+        }
+        final String inner = Urls.https(Urls.resolve(finalUrl, src));
+        if (inner == null || inner.equals(Urls.https(embedUrl))) {
+            throw new IllegalStateException("TopCinema wrapper iframe missing");
+        }
+        return resolveOne(downloader, inner, Http.origin(finalUrl) + "/");
     }
 
     // ------------------------------------------------------------------
@@ -716,9 +762,9 @@ public final class Resolvers {
         final String embedFinal = Http.finalUrl(response, embedUrl);
         final String decoded = unpackOrHtml(html);
         String url = find(decoded,
-                "sources\\s*:\\s*\\[\\s*[\"']([^\"']+)",
+                "sources\\s*:\\s*\\[\\s*(?:\\{[^}]*file\\s*:\\s*)?[\"']([^\"']+)",
                 "video_url\\s*:\\s*[\"']([^\"']+)",
-                "(https?://[^\"'\\s<>]+\\.mp4[^\"'\\s<>]*)");
+                "(https?://[^\"'\\s<>]+\\.(?:mp4|m3u8)[^\"'\\s<>]*)");
         if (url == null) {
             throw new IllegalStateException("Uqload file URL not found");
         }

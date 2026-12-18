@@ -1,13 +1,13 @@
 {
   "pluginId": "com.abdullah.movies",
   "name": "MoviesHub",
-  "versionCode": 14,
-  "versionName": "1.5.1",
+  "versionCode": 15,
+  "versionName": "1.6.0",
   "apiVersion": "1.1",
   "author": "Abdullah",
   "entryClass": "com.abdullah.movies.MoviesPlugin",
   "issueUrl": "https://github.com/abdullah-amr0",
-  "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam وAflaam و5TV مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
+  "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam وAflaam و5TV وPressPlayZ وCimaWebas وArabSeed مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
   "icon": "icon.png",
   "settings": [
     {
@@ -116,6 +116,27 @@
       "default": true
     },
     {
+      "key": "source_pressplay",
+      "type": "boolean",
+      "title": "PressPlayZ (أجنبي)",
+      "summary": "أفلام ومسلسلات أجنبية مع جودات 720p و1080p وترجمات متعددة عبر VidNext.",
+      "default": true
+    },
+    {
+      "key": "source_cimawebas",
+      "type": "boolean",
+      "title": "CimaWebas / سيما وبس (عربي)",
+      "summary": "أفلام ومسلسلات عربية مترجمة ومدبلجة من سيما وبس مع عدة سيرفرات مشاهدة.",
+      "default": true
+    },
+    {
+      "key": "source_arabsed",
+      "type": "boolean",
+      "title": "ArabSeed / عرب سيد (عربي)",
+      "summary": "أفلام ومسلسلات وبرامج عربية مترجمة ومدبلجة من عرب سيد مع عدة سيرفرات مشاهدة.",
+      "default": true
+    },
+    {
       "key": "base_url",
       "type": "string",
       "title": "رابط MoviesHub",
@@ -198,6 +219,27 @@
       "title": "رابط 5TV",
       "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق 5TV. يجب أن يبدأ بـ https://",
       "default": "https://5tv.rest"
+    },
+    {
+      "key": "pressplay_url",
+      "type": "string",
+      "title": "رابط PressPlayZ",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق PressPlayZ. يجب أن يبدأ بـ https://",
+      "default": "https://pressplayz.top"
+    },
+    {
+      "key": "cimawebas_url",
+      "type": "string",
+      "title": "رابط CimaWebas / سيما وبس",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق CimaWebas. يجب أن يبدأ بـ https://",
+      "default": "https://cimawebas.com"
+    },
+    {
+      "key": "arabsed_url",
+      "type": "string",
+      "title": "رابط ArabSeed / عرب سيد",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق ArabSeed. يجب أن يبدأ بـ https://",
+      "default": "https://arabsed.live"
     }
   ]
 }

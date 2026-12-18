@@ -20,32 +20,42 @@ sources behind a single search screen:
 | `akwam` | Arabic movies, series and anime | Akwam |
 | `aflaam` | Arabic movies and series | Aflaam (direct 1080p/720p/480p/360p MP4 links) |
 | `5tv` | Arabic movies and series (subbed and dubbed) | 5TV |
+| `pressplay` | Foreign movies and series (720p/1080p with subtitles) | PressPlayZ / VidNext |
+| `cimawebas` | Arabic movies and series (subbed and dubbed) | CimaWebas / سيما وبس |
+| `arabsed` | Arabic movies, series and programs | ArabSeed / عرب سيد |
 
 Movies open as normal videos. Series are exposed as playlists whose items are
-the episodes of every season. Each result is labelled with its source, so the
-same title found on several sources shows up once per source.
+the episodes of every season. Searches from all enabled sources are merged:
+one result is shown per title (matching normalized Arabic/English titles and
+year), collecting every provider and every dubbed/subtitled edition of that
+title in a single entry.
 
-Every playable source is listed with its own label, and all qualities that the
-source offers are included. Dubbed and subtitled editions are kept as separate
-results (with their dubbing qualifier, e.g. "مدبلج" or "مدبلج مصري", in the
-title) instead of being merged into one entry.
+Inside a merged result:
 
-HLS masters are inspected in the plugin: every video variant becomes its own
-quality and, when the master lists separate audio renditions
-(`EXT-X-MEDIA:TYPE=AUDIO`), every audio language is exposed as a selectable
-audio track (Arabic is marked as default when present) plus any subtitle
-tracks. NetMirror sources additionally expose every available audio language
-from the API.
+- the **quality menu** lists every quality of every contributing source,
+  labelled with the source name (and edition when relevant);
+- the **audio/dubbing menu** lists one entry per source, edition and language
+  (`Provider · edition · language`), so switching the audio track switches
+  both the source and the language;
+- **subtitles** from every source are merged and deduplicated.
+
+For series, episodes are merged across sources by season and episode number,
+so each episode item carries every provider that has it. HLS masters are
+inspected in the plugin: every video variant becomes its own quality and, when
+the master lists separate audio renditions (`EXT-X-MEDIA:TYPE=AUDIO`), every
+audio language is exposed as a selectable audio track plus any subtitle tracks.
+NetMirror sources additionally expose every available audio language from the
+API.
 
 Each source has its own on/off switch in the plugin settings; the base URLs of
-the Worker, the WordPress sources and CimaClub can also be changed there.
+the Worker, the WordPress sources, CimaClub, PressPlayZ, CimaWebas and ArabSeed can
+also be changed there.
 
 ### Performance
 
-- Searches run all enabled providers in parallel and return the fastest results
-  after a deadline (10 seconds) instead of waiting for the slowest site. Slow
-  providers keep running in the background and their results are served from
-  cache on the next search.
+- Searches run all enabled providers in parallel and wait up to 45 seconds so
+  slower Arabic sites are not dropped; successful provider searches are cached
+  for 5 minutes and reused on the next search.
 - Successful searches are cached for 5 minutes, series episode lists for 20
   minutes and resolved playable streams for 5 minutes, so repeating a search or
   reopening an item is instant.
@@ -57,13 +67,15 @@ the Worker, the WordPress sources and CimaClub can also be changed there.
   episode page during search.
 
 The WordPress sources (MovizLand, Fushaar, Cima4U, TopCinema, TukTuk, Akwam,
-Wecima, MySeed and CimaClub) use the site's WordPress REST search and each
-site's watch servers. Their embeds are resolved in the plugin: the
+Wecima, MySeed, CimaClub, CimaWebas and ArabSeed) use each site's search and watch
+servers. Their embeds are resolved in the plugin: the
 1vid/MP4Plus/AnaFast/Vidoba/VidSpeed/VideoTube/OkStream/StreamRuby/EarnVids
-family (direct MP4s, packed players and HLS masters), StreamHG/minochinos
-(`hls2`/`hls3`/`hls4` masters), Doodstream aliases, UpDown, Mixdrop, Voe,
-Streamtape, Vidmoly, the `mycima-my.com` wrapper player, and plain HLS masters
-with every variant, audio track and subtitle listed separately.
+family (direct MP4s, packed players and HLS masters), StreamHG/minochinos/
+StreamWish (`hls2`/`hls3`/`hls4` masters), the TopCinema `play.php` iframe
+wrapper, Uqload, Doodstream aliases, UpDown, Mixdrop, Voe, Streamtape, Vidmoly,
+the `mycima-my.com` wrapper player, and plain HLS masters with every variant,
+audio track and subtitle listed separately. PressPlayZ talks to the VidNext
+API directly (stream sources and VTT subtitles per title/season/episode).
 
 Wecima automatically tries its mirrors (`mycima.fly`, `mycima.cx`,
 `mycima.live`, `mycima.team`) if the configured domain stops responding.

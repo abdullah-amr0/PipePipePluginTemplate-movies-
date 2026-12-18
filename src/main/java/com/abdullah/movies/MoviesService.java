@@ -5,12 +5,15 @@ import static org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCap
 
 import com.abdullah.movies.provider.AflaamProvider;
 import com.abdullah.movies.provider.AkwamProvider;
+import com.abdullah.movies.provider.ArabSeedProvider;
 import com.abdullah.movies.provider.Cima4UProvider;
 import com.abdullah.movies.provider.CimaClubProvider;
+import com.abdullah.movies.provider.CimaWebasProvider;
 import com.abdullah.movies.provider.FiveTvProvider;
 import com.abdullah.movies.provider.FushaarProvider;
 import com.abdullah.movies.provider.MovizLandProvider;
 import com.abdullah.movies.provider.MySeedProvider;
+import com.abdullah.movies.provider.PressPlayZProvider;
 import com.abdullah.movies.provider.Provider;
 import com.abdullah.movies.provider.Providers;
 import com.abdullah.movies.provider.TopCinemaProvider;
@@ -62,7 +65,10 @@ public class MoviesService extends StreamingService {
                 settingUrl(preferences, "tuktuk_url", TukTukProvider.DEFAULT_BASE),
                 settingUrl(preferences, "akwam_url", AkwamProvider.DEFAULT_BASE),
                 settingUrl(preferences, "aflaam_url", AflaamProvider.DEFAULT_BASE),
-                settingUrl(preferences, "fivetv_url", FiveTvProvider.DEFAULT_BASE)));
+                settingUrl(preferences, "fivetv_url", FiveTvProvider.DEFAULT_BASE),
+                settingUrl(preferences, "pressplay_url", PressPlayZProvider.DEFAULT_BASE),
+                settingUrl(preferences, "cimawebas_url", CimaWebasProvider.DEFAULT_BASE),
+                settingUrl(preferences, "arabsed_url", ArabSeedProvider.DEFAULT_BASE)));
     }
 
     @Override
