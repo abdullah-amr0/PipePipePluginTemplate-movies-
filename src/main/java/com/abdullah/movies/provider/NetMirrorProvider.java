@@ -81,6 +81,16 @@ public final class NetMirrorProvider implements Provider {
     private static volatile String apiBase;
     private static final Object BASE_LOCK = new Object();
 
+    /**
+     * NetMirror rate-limits (and then serves an abuse slate to) clients that fire many API
+     * calls at once. Search used to request a post.php for every result of every catalogue
+     * in parallel (dozens of calls in a burst). All catalogue requests now share one global
+     * pacer so different providers cannot accidentally multiply the burst again.
+     */
+    private static final Object PACER_LOCK = new Object();
+    private static final long REQUEST_GAP_MS = 380L;
+    private static long nextRequestAtMs;
+
     private static final int CACHE_SIZE = 300;
     private static final Map<String, JsonObject> POST_CACHE = lru(CACHE_SIZE);
     private static final Map<String, JsonObject> EPISODES_CACHE = lru(200);
@@ -109,6 +119,7 @@ public final class NetMirrorProvider implements Provider {
     public List<MediaItem> search(final Downloader downloader, final String query)
             throws Exception {
         final String base = base(downloader);
+        pace();
         final String body = Http.body(downloader,
                 base + "/newtv/search.php?s=" + Urls.encode(query), headersWithCatalog(false));
         final JsonObject root = JsonParser.object().from(body);
@@ -117,7 +128,9 @@ public final class NetMirrorProvider implements Provider {
             return Collections.emptyList();
         }
 
-        final int count = Math.min(results.size(), 24);
+        // Resolving each result needs one post.php call. Ten results per catalogue keeps
+        // searches useful while staying well inside NetMirror's rate budget.
+        final int count = Math.min(results.size(), 10);
         final List<Callable<MediaItem>> tasks = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             final Object raw = results.get(i);
@@ -140,13 +153,13 @@ public final class NetMirrorProvider implements Provider {
         }
 
         final List<MediaItem> items = new ArrayList<>();
-        final ExecutorService pool = Executors.newFixedThreadPool(6, runnable -> {
+        final ExecutorService pool = Executors.newFixedThreadPool(2, runnable -> {
             final Thread thread = new Thread(runnable, "netmirror-search");
             thread.setDaemon(true);
             return thread;
         });
         try {
-            final List<Future<MediaItem>> futures = pool.invokeAll(tasks, 14, TimeUnit.SECONDS);
+            final List<Future<MediaItem>> futures = pool.invokeAll(tasks, 26, TimeUnit.SECONDS);
             for (final Future<MediaItem> future : futures) {
                 try {
                     if (!future.isCancelled()) {
@@ -182,6 +195,7 @@ public final class NetMirrorProvider implements Provider {
     public MediaDetails load(final Downloader downloader, final String mediaId,
                              final String seriesId, final String titleHint) throws Exception {
         final String base = base(downloader);
+        pace();
         final JsonObject player = JsonParser.object().from(Http.body(downloader,
                 base + "/newtv/player.php?id=" + Urls.encode(mediaId), headersWithCatalog(false)));
         final String video = Urls.https(player.getString("video_link", ""));
@@ -635,6 +649,7 @@ public final class NetMirrorProvider implements Provider {
             final JsonArray all = new JsonArray();
             int page = 1;
             while (page <= 20) {
+                pace();
                 final JsonObject response = JsonParser.object().from(Http.body(downloader,
                         base + "/newtv/episodes.php?id=" + Urls.encode(seasonId)
                                 + "&page=" + page, headersWithCatalog(false)));
@@ -696,12 +711,27 @@ public final class NetMirrorProvider implements Provider {
             }
         }
         final Map<String, String> headers = headersWithCatalog(true);
+        pace();
         final JsonObject response = JsonParser.object().from(
                 Http.body(downloader, base + "/newtv/post.php?id=" + Urls.encode(id), headers));
         synchronized (POST_CACHE) {
             POST_CACHE.put(key, response);
         }
         return response;
+    }
+
+    /** Reserves the next global request slot and sleeps until it is due. */
+    private static void pace() throws InterruptedException {
+        final long waitMs;
+        synchronized (PACER_LOCK) {
+            final long now = System.currentTimeMillis();
+            final long slot = Math.max(now, nextRequestAtMs);
+            nextRequestAtMs = slot + REQUEST_GAP_MS;
+            waitMs = slot - now;
+        }
+        if (waitMs > 0) {
+            Thread.sleep(waitMs);
+        }
     }
 
     private static Map<String, String> headers(final boolean post) {

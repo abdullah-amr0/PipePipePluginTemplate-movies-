@@ -9,6 +9,7 @@ import com.abdullah.movies.provider.ArabSeedProvider;
 import com.abdullah.movies.provider.Cima4UProvider;
 import com.abdullah.movies.provider.CimaClubProvider;
 import com.abdullah.movies.provider.CimaWebasProvider;
+import com.abdullah.movies.provider.EgyBestProvider;
 import com.abdullah.movies.provider.FiveTvProvider;
 import com.abdullah.movies.provider.FushaarProvider;
 import com.abdullah.movies.provider.MovizLandProvider;
@@ -68,7 +69,8 @@ public class MoviesService extends StreamingService {
                 settingUrl(preferences, "fivetv_url", FiveTvProvider.DEFAULT_BASE),
                 settingUrl(preferences, "pressplay_url", PressPlayZProvider.DEFAULT_BASE),
                 settingUrl(preferences, "cimawebas_url", CimaWebasProvider.DEFAULT_BASE),
-                settingUrl(preferences, "arabsed_url", ArabSeedProvider.DEFAULT_BASE)));
+                settingUrl(preferences, "arabsed_url", ArabSeedProvider.DEFAULT_BASE),
+                settingUrl(preferences, "egybest_url", EgyBestProvider.DEFAULT_BASE)));
     }
 
     @Override

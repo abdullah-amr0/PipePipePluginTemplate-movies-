@@ -2,17 +2,17 @@
   "plugins": [
     {
       "apiVersion": "1.1",
-      "package": "myservice-15.ppp",
-      "sha256": "7af2b63613b1c380c551625205fa0a429f1cb7c074615c5a1682a66bcdaa6d56",
-      "signature": "y0Vsr/o74yhfB0tgyNd2ZB63sjQ+f3Ue3ozbqs0U8g0NKjM8YTLGd2gs3afqSprc2fEmBaQu/0hW+7qftrA8AQ==",
+      "package": "myservice-16.ppp",
+      "sha256": "9c8db761ad38944928a865891345ae4d6e1308fd9d4f33076979ec358cf1175e",
+      "signature": "nY7YxACk1m/mwIRPzw+leBetcsuiUrALaO0/xQpnHdgIIFvnneSx5Ae+d6+S4YvWH45XFNdHm+BKqBDaaMV2Dg==",
       "nsfw": false,
       "pluginId": "com.abdullah.movies",
       "author": "Abdullah",
       "name": "MoviesHub",
-      "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam وAflaam و5TV وPressPlayZ وCimaWebas وArabSeed مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
+      "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam وAflaam و5TV وPressPlayZ وCimaWebas وArabSeed وEgyBest مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
       "publicKey": "snIG1ST1kXz6p2Udz9owzRRYi8ChbJeeLRctarMWu2Y=",
-      "versionName": "1.6.0",
-      "versionCode": 15
+      "versionName": "1.7.0",
+      "versionCode": 16
     }
   ],
   "name": "My PipePipe Plugins",

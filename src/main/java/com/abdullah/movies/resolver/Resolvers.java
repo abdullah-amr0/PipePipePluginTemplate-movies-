@@ -1,5 +1,6 @@
 package com.abdullah.movies.resolver;
 
+import com.abdullah.movies.util.Html;
 import com.abdullah.movies.util.Http;
 import com.abdullah.movies.util.JsUnpacker;
 import com.abdullah.movies.util.Text;
@@ -59,6 +60,7 @@ public final class Resolvers {
                 || host.contains("f75s")
                 || host.contains("streamtape")
                 || host.contains("uqload")
+                || host.contains("mp4upload")
                 || host.contains("vidoza")
                 || host.contains("1vid")
                 || host.contains("mp4plus")
@@ -189,6 +191,9 @@ public final class Resolvers {
         }
         if (host.contains("uqload")) {
             return uqload(downloader, embed);
+        }
+        if (host.contains("mp4upload")) {
+            return mp4upload(downloader, embed);
         }
         if (host.contains("vidoza")) {
             return vidoza(downloader, embed);
@@ -771,6 +776,25 @@ public final class Resolvers {
         return finish(url, html, "Uqload", embedFinal);
     }
 
+    private static ResolvedStream mp4upload(final Downloader downloader, final String embedUrl)
+            throws Exception {
+        final Response response = Http.get(downloader, embedUrl, refererHeaders(embedUrl));
+        final String html = response.responseBody();
+        if (looksBlocked(html)) {
+            throw new IllegalStateException("MP4Upload is blocked");
+        }
+        final String embedFinal = Http.finalUrl(response, embedUrl);
+        // The current player renders the direct file in a plain <video src="..."> tag.
+        String url = find(html,
+                "<video[^>]+src\\s*=\\s*[\"']([^\"']+)[\"']",
+                "(https?://[^\"'\\s<>]+\\.(?:mp4|m3u8)[^\"'\\s<>]*)");
+        if (url == null) {
+            throw new IllegalStateException("MP4Upload file URL not found");
+        }
+        url = Html.decode(url);
+        return finish(url, html, "MP4Upload", embedFinal);
+    }
+
     private static ResolvedStream vidoza(final Downloader downloader, final String embedUrl)
             throws Exception {
         final Response response = Http.get(downloader, embedUrl, refererHeaders(embedUrl));
@@ -858,7 +882,7 @@ public final class Resolvers {
         return Collections.unmodifiableSet(new LinkedHashSet<>(java.util.Arrays.asList(
                 "doodstream", "my3cloud", "playmogo", "luluvdo", "audinifer", "hgcloud",
                 "mixdrop", "mxdrop", "1xdrop", "updown", "vidmoly", "voe", "filemoon",
-                "byse", "vidara", "f75s", "streamtape", "uqload", "vidoza",
+                "byse", "vidara", "f75s", "streamtape", "uqload", "mp4upload", "vidoza",
                 "1vid", "mp4plus", "anafast", "vidoba", "vidspeed", "vidtube",
                 "okstream", "streamruby", "earnvids", "lulustream", "d0o0d",
                 "fastvip", "vidhide", "callistanise", "streamhg", "minochinos",

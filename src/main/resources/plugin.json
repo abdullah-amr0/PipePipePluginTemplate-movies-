@@ -1,13 +1,13 @@
 {
   "pluginId": "com.abdullah.movies",
   "name": "MoviesHub",
-  "versionCode": 15,
-  "versionName": "1.6.0",
+  "versionCode": 16,
+  "versionName": "1.7.0",
   "apiVersion": "1.1",
   "author": "Abdullah",
   "entryClass": "com.abdullah.movies.MoviesPlugin",
   "issueUrl": "https://github.com/abdullah-amr0",
-  "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam وAflaam و5TV وPressPlayZ وCimaWebas وArabSeed مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
+  "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam وAflaam و5TV وPressPlayZ وCimaWebas وArabSeed وEgyBest مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
   "icon": "icon.png",
   "settings": [
     {
@@ -137,6 +137,13 @@
       "default": true
     },
     {
+      "key": "source_egybest",
+      "type": "boolean",
+      "title": "EgyBest / ايجي بست (عربي)",
+      "summary": "أفلام ومسلسلات عربية مترجمة ومدبلجة من EgyBest مع سيرفرات MP4Upload و1vid وMixdrop وUqload وغيرها.",
+      "default": true
+    },
+    {
       "key": "base_url",
       "type": "string",
       "title": "رابط MoviesHub",
@@ -240,6 +247,13 @@
       "title": "رابط ArabSeed / عرب سيد",
       "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق ArabSeed. يجب أن يبدأ بـ https://",
       "default": "https://arabsed.live"
+    },
+    {
+      "key": "egybest_url",
+      "type": "string",
+      "title": "رابط EgyBest / ايجي بست",
+      "summary": "غيّر هذا الرابط فقط إذا تغيّر نطاق EgyBest. يجب أن يبدأ بـ https://",
+      "default": "https://egybesttv.net"
     }
   ]
 }

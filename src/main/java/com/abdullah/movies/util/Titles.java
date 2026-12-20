@@ -43,7 +43,7 @@ public final class Titles {
                     + "|موفيز لاند|فشار فيديو|Top Cinema|توب سينما|Wecima|MySeed|CimaClub"
                     + "|Aflaam|5TV).*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern ARABIC_NOISE = Pattern.compile(
-            "(?u)\\b(?:مترجم(?:ة|ه)?|مدبلج(?:ة|ه)?|كامل(?:ة|ه)?|اون\\s*لاين|أون\\s*لاين)\\b");
+            "(?U)\\b(?:مترجم(?:ة|ه)?|مدبلج(?:ة|ه)?|كامل(?:ة|ه)?|اون\\s*لاين|أون\\s*لاين)\\b");
     private static final Pattern YEAR_PAREN = Pattern.compile(
             "\\s*[\\(\\[]\\s*(?:19|20)\\d{2}\\s*[\\)\\]]\\s*$");
     private static final Pattern YEAR_ANY = Pattern.compile("\\b(19\\d{2}|20[0-2]\\d)\\b");

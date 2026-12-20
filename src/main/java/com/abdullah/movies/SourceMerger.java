@@ -13,6 +13,8 @@ import org.schabi.newpipe.extractor.stream.SubtitlesStream;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -221,18 +223,54 @@ public final class SourceMerger {
                 if (orig == null || !trackIds.containsKey(orig)) {
                     orig = null;
                 }
-                final String trackId = orig != null ? trackIds.get(orig) : defaultTrackId;
-                if (trackId == null) {
+                final String primaryTrackId = orig != null
+                        ? trackIds.get(orig) : defaultTrackId;
+                if (primaryTrackId == null) {
                     continue;
                 }
-                if (!seenVideos.add(trackId + "|" + video.getContent())) {
-                    continue;
+
+                // HLS masters with several audio renditions expose one set of shared
+                // video-only variants. PipePipe filters videos by the selected audio
+                // track, so bind an identical copy of those variants to every audio
+                // track of this provider; the quality menu then stays populated and
+                // shows this source's qualities for every dub/language of the source.
+                final List<String> targetTracks = new ArrayList<>();
+                if (video.isVideoOnly() && groups.size() > 1) {
+                    for (final String providerTrackId : trackIds.values()) {
+                        if (!targetTracks.contains(providerTrackId)) {
+                            targetTracks.add(providerTrackId);
+                        }
+                    }
+                } else {
+                    targetTracks.add(primaryTrackId);
                 }
-                final VideoStream merged = cloneVideo(video, "s" + si + "_v" + videoIndex++,
-                        codecLabel, trackId, trackNames.get(trackId),
-                        trackLocales.get(trackId), details);
-                if (merged != null) {
+
+                for (final String trackId : targetTracks) {
+                    if (!seenVideos.add(trackId + "|" + video.getContent())) {
+                        continue;
+                    }
+                    final VideoStream merged = cloneVideo(video,
+                            "s" + si + "_v" + videoIndex++, codecLabel, trackId,
+                            trackNames.get(trackId), trackLocales.get(trackId), details);
+                    if (merged == null) {
+                        continue;
+                    }
                     result.videoStreams.add(merged);
+                    // A track-less twin is ignored by the player's source filter (it
+                    // requires an exact track id) but makes PipePipe's download dialog
+                    // list self-contained (muxed) streams from every source too, labeled
+                    // by provider. Video-only HLS variants deliberately get no twin:
+                    // the download dialog pairs every video-only entry with the same
+                    // default audio stream, so exposing another source's video variant
+                    // there would download it with the wrong audio.
+                    if (!video.isVideoOnly()) {
+                        final VideoStream downloadable = cloneVideo(video,
+                                "s" + si + "_d" + videoIndex++, codecLabel, null,
+                                null, null, details);
+                        if (downloadable != null) {
+                            result.videoStreams.add(downloadable);
+                        }
+                    }
                 }
             }
 
@@ -296,6 +334,22 @@ public final class SourceMerger {
             si++;
         }
 
+        // PipePipe's download dialog pairs a video-only download with the first audio
+        // stream matching the preferred language in list order, while its default track
+        // choice walks the list sorted by track name. Keeping audio streams sorted by
+        // track name makes that pairing pick the same provider/language as the default
+        // track (the player menu sorts them the same way anyway).
+        Collections.sort(result.audioStreams, new Comparator<AudioStream>() {
+            @Override
+            public int compare(final AudioStream a, final AudioStream b) {
+                final String na = a == null || a.getAudioTrackName() == null
+                        ? "" : a.getAudioTrackName();
+                final String nb = b == null || b.getAudioTrackName() == null
+                        ? "" : b.getAudioTrackName();
+                return na.compareToIgnoreCase(nb);
+            }
+        });
+
         if (result.uploader.isEmpty() && !uploaders.isEmpty()) {
             final StringBuilder sb = new StringBuilder();
             for (final String name : uploaders) {
@@ -358,8 +412,10 @@ public final class SourceMerger {
                     .setIsVideoOnly(video.isVideoOnly())
                     .setResolution(Text.empty(video.getResolution())
                             ? "Auto" : video.getResolution())
-                    .setCodec(codecLabel)
-                    .setAudioTrackId(trackId);
+                    .setCodec(codecLabel);
+            if (trackId != null) {
+                builder.setAudioTrackId(trackId);
+            }
             if (trackName != null) {
                 builder.setAudioTrackName(trackName);
             }

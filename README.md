@@ -23,6 +23,7 @@ sources behind a single search screen:
 | `pressplay` | Foreign movies and series (720p/1080p with subtitles) | PressPlayZ / VidNext |
 | `cimawebas` | Arabic movies and series (subbed and dubbed) | CimaWebas / سيما وبس |
 | `arabsed` | Arabic movies, series and programs | ArabSeed / عرب سيد |
+| `egybest` | Arabic movies and series (subbed and dubbed) | EgyBest / ايجي بست |
 
 Movies open as normal videos. Series are exposed as playlists whose items are
 the episodes of every season. Searches from all enabled sources are merged:
@@ -48,8 +49,8 @@ NetMirror sources additionally expose every available audio language from the
 API.
 
 Each source has its own on/off switch in the plugin settings; the base URLs of
-the Worker, the WordPress sources, CimaClub, PressPlayZ, CimaWebas and ArabSeed can
-also be changed there.
+the Worker, the WordPress sources, CimaClub, PressPlayZ, CimaWebas, ArabSeed and
+EgyBest can also be changed there.
 
 ### Performance
 
@@ -67,8 +68,9 @@ also be changed there.
   episode page during search.
 
 The WordPress sources (MovizLand, Fushaar, Cima4U, TopCinema, TukTuk, Akwam,
-Wecima, MySeed, CimaClub, CimaWebas and ArabSeed) use each site's search and watch
-servers. Their embeds are resolved in the plugin: the
+Wecima, MySeed, CimaClub, CimaWebas, ArabSeed and EgyBest) use each site's search and watch
+servers. EgyBest's `watch/?url=<base64>` server buttons are decoded before
+resolution, and MP4Upload is supported alongside the other hosts. Their embeds are resolved in the plugin: the
 1vid/MP4Plus/AnaFast/Vidoba/VidSpeed/VideoTube/OkStream/StreamRuby/EarnVids
 family (direct MP4s, packed players and HLS masters), StreamHG/minochinos/
 StreamWish (`hls2`/`hls3`/`hls4` masters), the TopCinema `play.php` iframe
@@ -145,6 +147,13 @@ Providers that keep a real, fetchable URL (like the legacy Worker) can set
   can be added with the same `Provider` pattern.
 - Extractor sites change often. Provider failures are reported as friendly
   Arabic messages and never hide results from the other sources.
+- PipePipe's download dialog does not receive the audio/source track selected in
+  the player. The plugin therefore keeps the merged audio list sorted so the
+  dialog's default track matches the player's default source: that source's
+  video-only qualities (for example Netflix/Hotstar) are listed together with
+  every self-contained source's qualities, each labelled by provider. Tracks
+  from other video-only providers are not offered in the dialog because
+  PipePipe would pair them with the wrong default audio stream.
 
 ## Development
 
