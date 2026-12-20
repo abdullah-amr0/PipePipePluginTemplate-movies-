@@ -2,17 +2,17 @@
   "plugins": [
     {
       "apiVersion": "1.1",
-      "package": "myservice-16.ppp",
-      "sha256": "9c8db761ad38944928a865891345ae4d6e1308fd9d4f33076979ec358cf1175e",
-      "signature": "nY7YxACk1m/mwIRPzw+leBetcsuiUrALaO0/xQpnHdgIIFvnneSx5Ae+d6+S4YvWH45XFNdHm+BKqBDaaMV2Dg==",
+      "package": "myservice-17.ppp",
+      "sha256": "4a0575b74e78cca0e6ba6fe41b632761c1ca54300d65b62fef03cfeda660e1ef",
+      "signature": "+iyKqAHQ2BAE08nY7TU9NkA/m9R3QVxbmJqaUrNYP4eXzjX95eg9cvoKJ8oVl+F3Ui4JMbzE6WTk6EMOOBCLBQ==",
       "nsfw": false,
       "pluginId": "com.abdullah.movies",
       "author": "Abdullah",
       "name": "MoviesHub",
       "description": "بحث وتشغيل الأفلام والمسلسلات من Netflix وPrime Video وHotstar وCimaClub وWecima وMySeed وMovizLand وFushaar وCima4U وTopCinema وTukTuk وAkwam وAflaam و5TV وPressPlayZ وCimaWebas وArabSeed وEgyBest مع كل اللغات والجودات المتاحة، بالإضافة إلى MoviesHub",
       "publicKey": "snIG1ST1kXz6p2Udz9owzRRYi8ChbJeeLRctarMWu2Y=",
-      "versionName": "1.7.0",
-      "versionCode": 16
+      "versionName": "1.7.1",
+      "versionCode": 17
     }
   ],
   "name": "My PipePipe Plugins",

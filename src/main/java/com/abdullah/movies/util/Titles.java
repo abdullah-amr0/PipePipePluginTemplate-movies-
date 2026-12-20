@@ -28,9 +28,9 @@ public final class Titles {
     private static final Pattern SUB_MARKER = Pattern.compile(
             "(?i)مترجم(?:ة|ه)?|subtitled|subbed");
     private static final Pattern LEADING_NOISE = Pattern.compile(
-            "(?u)^\\s*(?:مشاهدة|مشاهده|تحميل|تنزيل|أون\\s*لاين|اون\\s*لاين)\\s+");
+            "^\\s*(?:مشاهدة|مشاهده|تحميل|تنزيل|أون\\s*لاين|اون\\s*لاين)\\s+");
     private static final Pattern LEADING_KIND = Pattern.compile(
-            "(?u)^\\s*(?:فيلم|مسلسل|انمي|أنمي|برنامج|مسرحية|كرتون)\\s+");
+            "^\\s*(?:فيلم|مسلسل|انمي|أنمي|برنامج|مسرحية|كرتون)\\s+");
     private static final Pattern SEASON_CUT = Pattern.compile(
             "\\s+(?:الموسم|Season|S\\d{1,2})(?=[\\s:._-]|$).*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern EPISODE_CUT = Pattern.compile(
@@ -42,8 +42,12 @@ public final class Titles {
             "\\s*[|\\-–]\\s*(?:توك توك سينما|سيما فور يو|اكوام|أكوام|Akwam|Movizland"
                     + "|موفيز لاند|فشار فيديو|Top Cinema|توب سينما|Wecima|MySeed|CimaClub"
                     + "|Aflaam|5TV).*$", Pattern.CASE_INSENSITIVE);
+    // Android's ICU-backed regex engine rejects the inline UNICODE_CHARACTER_CLASS flag
+    // (?U) (and its \b is not suitable for Arabic), so use explicit letter/digit
+    // lookarounds around the Arabic noise words instead.
     private static final Pattern ARABIC_NOISE = Pattern.compile(
-            "(?U)\\b(?:مترجم(?:ة|ه)?|مدبلج(?:ة|ه)?|كامل(?:ة|ه)?|اون\\s*لاين|أون\\s*لاين)\\b");
+            "(?<![\\p{L}\\p{N}])(?:مترجم(?:ة|ه)?|مدبلج(?:ة|ه)?|كامل(?:ة|ه)?"
+                    + "|اون\\s*لاين|أون\\s*لاين)(?![\\p{L}\\p{N}])");
     private static final Pattern YEAR_PAREN = Pattern.compile(
             "\\s*[\\(\\[]\\s*(?:19|20)\\d{2}\\s*[\\)\\]]\\s*$");
     private static final Pattern YEAR_ANY = Pattern.compile("\\b(19\\d{2}|20[0-2]\\d)\\b");
