@@ -3,6 +3,7 @@ package com.abdullah.movies;
 import com.abdullah.movies.model.MediaDetails;
 import com.abdullah.movies.provider.HlsExposure;
 import com.abdullah.movies.provider.Provider;
+import com.abdullah.movies.util.Resolutions;
 import com.abdullah.movies.util.Text;
 import com.abdullah.movies.util.Titles;
 
@@ -283,7 +284,7 @@ public final class SourceMerger {
                                 .setId("s" + si + "_v" + videoIndex)
                                 .setContent(details.hlsUrl, true)
                                 .setIsVideoOnly(false)
-                                .setResolution("Auto")
+                                .setResolution(Resolutions.safe(null, 0, details.hlsUrl))
                                 .setMediaFormat(MediaFormat.MPEG_4)
                                 .setDeliveryMethod(DeliveryMethod.HLS)
                                 .setCodec(codecLabel)
@@ -410,8 +411,8 @@ public final class SourceMerger {
                             ? MediaFormat.MPEG_4 : video.getFormat())
                     .setDeliveryMethod(video.getDeliveryMethod())
                     .setIsVideoOnly(video.isVideoOnly())
-                    .setResolution(Text.empty(video.getResolution())
-                            ? "Auto" : video.getResolution())
+                    .setResolution(Resolutions.safe(video.getResolution(),
+                            video.getHeight(), video.getContent()))
                     .setCodec(codecLabel);
             if (trackId != null) {
                 builder.setAudioTrackId(trackId);

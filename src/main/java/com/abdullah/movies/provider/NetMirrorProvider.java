@@ -292,24 +292,9 @@ public final class NetMirrorProvider implements Provider {
             }
 
             if (separateAudio) {
-                // Adaptive "Auto" entry. Audio is deliberately removed from this manifest so
-                // the player merges exactly the language selected in its audio menu.
-                try {
-                    final VideoStream auto = new VideoStream.Builder()
-                            .setId("hls_auto")
-                            .setContent(playlist.videoOnlyMaster(), false)
-                            .setManifestUrl(masterUrl)
-                            .setIsVideoOnly(true)
-                            .setResolution("Auto")
-                            .setMediaFormat(MediaFormat.MPEG_4)
-                            .setDeliveryMethod(DeliveryMethod.HLS)
-                            .build();
-                    auto.setRequestHeaders(headers);
-                    details.videoStreams.add(auto);
-                } catch (final Exception ignored) {
-                    // explicit variants still play
-                }
-
+                // The explicit quality variants are exposed without an extra "Auto"
+                // adaptive entry: PipePipe's quality sorter crashes on non-numeric
+                // resolutions mixed with numeric ones (comparator contract violation).
                 addAudioRenditions(playlist, headers, details);
                 details.hlsUrl = "";
             } else {

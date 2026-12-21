@@ -1,5 +1,6 @@
 package com.abdullah.movies.provider;
 
+import com.abdullah.movies.util.Resolutions;
 import com.abdullah.movies.util.Text;
 import com.abdullah.movies.util.Urls;
 
@@ -106,9 +107,12 @@ public final class HlsPlaylist {
                     final String resolution = value(pending, "RESOLUTION");
                     final int height = height(resolution);
                     final int bandwidth = number(value(pending, "BANDWIDTH"));
+                    final String fromUrl = Resolutions.fromUrl(uri);
+                    final String label = height > 0 ? height + "p"
+                            : fromUrl != null ? fromUrl
+                            : Resolutions.fromBandwidth(bandwidth);
                     playlist.variants.add(new Variant(uri,
-                            height > 0 ? height + "p" : "Auto",
-                            height, bandwidth, value(pending, "AUDIO")));
+                            label, height, bandwidth, value(pending, "AUDIO")));
                 }
                 pending = null;
             }

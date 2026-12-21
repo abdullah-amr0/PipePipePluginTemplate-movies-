@@ -83,28 +83,9 @@ public final class HlsExposure {
             }
 
             addVariants(playlist, headers, serverTag, separateAudio, defaultTrackId, details);
-
-            if (separateAudio) {
-                try {
-                    final VideoStream.Builder builder = new VideoStream.Builder()
-                            .setId("hls_" + serverTag + "auto")
-                            .setContent(playlist.videoOnlyMaster(), false)
-                            .setManifestUrl(finalUrl)
-                            .setIsVideoOnly(true)
-                            .setResolution("Auto")
-                            .setMediaFormat(MediaFormat.MPEG_4)
-                            .setDeliveryMethod(DeliveryMethod.HLS);
-                    if (!headers.isEmpty()) {
-                        builder.setRequestHeaders(headers);
-                    }
-                    if (defaultTrackId != null) {
-                        builder.setAudioTrackId(defaultTrackId);
-                    }
-                    details.videoStreams.add(builder.build());
-                } catch (final Exception ignored) {
-                    // explicit variants still play
-                }
-            }
+            // Deliberately no extra "Auto" master entry: its non-numeric resolution crashes
+            // PipePipe's quality sorter when mixed with explicit variants, and the explicit
+            // variants already give the player one selectable entry per quality.
             addSubtitleRenditions(playlist, headers, details);
             return true;
         } catch (final Exception ignored) {

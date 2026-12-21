@@ -1,8 +1,8 @@
 {
   "pluginId": "com.abdullah.movies",
   "name": "MoviesHub",
-  "versionCode": 17,
-  "versionName": "1.7.1",
+  "versionCode": 18,
+  "versionName": "1.7.2",
   "apiVersion": "1.1",
   "author": "Abdullah",
   "entryClass": "com.abdullah.movies.MoviesPlugin",

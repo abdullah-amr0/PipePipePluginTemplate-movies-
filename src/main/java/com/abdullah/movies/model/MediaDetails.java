@@ -1,5 +1,6 @@
 package com.abdullah.movies.model;
 
+import com.abdullah.movies.util.Resolutions;
 import com.abdullah.movies.util.Text;
 
 import org.schabi.newpipe.extractor.MediaFormat;
@@ -46,8 +47,7 @@ public final class MediaDetails {
     public static VideoStream video(final String id, final String url, final String quality,
                                     final Map<String, String> requestHeaders,
                                     final String server) {
-        final String resolution = Text.empty(quality) || "auto".equalsIgnoreCase(quality)
-                ? "Auto" : quality;
+        final String resolution = Resolutions.safe(quality, 0, url);
         final String suffix = server == null || server.isEmpty()
                 ? "" : "-" + server.toLowerCase(java.util.Locale.ROOT);
         final VideoStream.Builder builder = new VideoStream.Builder()

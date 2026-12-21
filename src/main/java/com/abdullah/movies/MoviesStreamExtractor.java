@@ -5,6 +5,8 @@ import com.abdullah.movies.provider.Provider;
 import com.abdullah.movies.util.Cache;
 import com.abdullah.movies.util.Http;
 import com.abdullah.movies.util.Parallel;
+import com.abdullah.movies.util.Resolutions;
+import com.abdullah.movies.util.Text;
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 import com.grack.nanojson.JsonParser;
@@ -99,7 +101,69 @@ public class MoviesStreamExtractor extends StreamExtractor {
             loadLegacy(downloader);
         }
         exposeHlsStream();
+        sanitizeVideoResolutions();
         Collections.sort(videoStreams, (a, b) -> Integer.compare(heightOf(b), heightOf(a)));
+    }
+
+    /**
+     * Replaces every non-numeric resolution label (Auto, Unknown, empty, ...) with a numeric
+     * one. PipePipe's quality comparator parses resolutions with Integer.parseInt and returns
+     * an inconsistent result on parse failure, which makes TimSort crash with
+     * "Comparison method violates its general contract!".
+     */
+    private void sanitizeVideoResolutions() {
+        for (int i = 0; i < videoStreams.size(); i++) {
+            final VideoStream video = videoStreams.get(i);
+            final String safe = Resolutions.safe(video.getResolution(), video.getHeight(),
+                    video.getContent());
+            if (safe.equals(video.getResolution())) {
+                continue;
+            }
+            try {
+                final String codec = Text.clean(video.getCodec());
+                final VideoStream.Builder builder = new VideoStream.Builder()
+                        .setId(video.getId())
+                        .setContent(video.getContent(), video.isUrl())
+                        .setMediaFormat(video.getFormat() == null
+                                ? MediaFormat.MPEG_4 : video.getFormat())
+                        .setDeliveryMethod(video.getDeliveryMethod())
+                        .setIsVideoOnly(video.isVideoOnly())
+                        .setResolution(safe)
+                        .setCodec(codec.isEmpty() ? "mp4" : codec);
+                if (video.getBitrate() > 0) {
+                    builder.setBitrate(video.getBitrate());
+                }
+                if (video.getWidth() > 0) {
+                    builder.setWidth(video.getWidth());
+                }
+                if (video.getHeight() > 0) {
+                    builder.setHeight(video.getHeight());
+                }
+                if (video.getFps() > 0) {
+                    builder.setFps(video.getFps());
+                }
+                if (!Text.empty(video.getManifestUrl())) {
+                    builder.setManifestUrl(video.getManifestUrl());
+                }
+                if (!Text.empty(video.getAudioTrackId())) {
+                    builder.setAudioTrackId(video.getAudioTrackId());
+                }
+                if (!Text.empty(video.getAudioTrackName())) {
+                    builder.setAudioTrackName(video.getAudioTrackName());
+                }
+                if (!Text.empty(video.getAudioLocale())) {
+                    builder.setAudioLocale(video.getAudioLocale());
+                }
+                final Map<String, String> headers = video.getRequestHeaders();
+                if (headers != null && !headers.isEmpty()) {
+                    builder.setRequestHeaders(headers);
+                }
+                videoStreams.set(i, builder.build());
+            } catch (final Exception ignored) {
+                // drop only a video stream that cannot be rebuilt with a safe label
+                videoStreams.remove(i--);
+            }
+        }
     }
 
     /**
@@ -120,7 +184,7 @@ public class MoviesStreamExtractor extends StreamExtractor {
                     .setId("hls")
                     .setContent(hlsUrl, true)
                     .setIsVideoOnly(false)
-                    .setResolution("Auto")
+                    .setResolution(Resolutions.safe(null, 0, hlsUrl))
                     .setDeliveryMethod(DeliveryMethod.HLS);
             if (manifestHeaders != null && !manifestHeaders.isEmpty()) {
                 builder.setRequestHeaders(manifestHeaders);
